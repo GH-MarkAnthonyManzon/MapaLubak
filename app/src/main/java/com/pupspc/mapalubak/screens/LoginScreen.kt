@@ -1,0 +1,206 @@
+package com.pupspc.mapalubak.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pupspc.mapalubak.ui.theme.*
+
+@Composable
+fun LoginScreen(
+    onLoginClick: () -> Unit,
+    onCreateAccountClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BaseBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 40.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Upper Content: Header & Fields
+        Column {
+            Text(
+                text = "WELCOME BACK",
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+                color = TextMuted
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Welcome back,\nrider.",
+                fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = InkPrimary,
+                lineHeight = 36.sp
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Sign in to resume your road-quality sessions and synced rides.",
+                fontSize = 14.sp,
+                color = TextMuted,
+                lineHeight = 20.sp
+            )
+
+            Spacer(modifier = Modifier.height(36.dp))
+
+            // Username / Email Field
+            Text(
+                text = "USERNAME OR EMAIL",
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = TextMuted
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = InsetGray,
+                    unfocusedContainerColor = InsetGray,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = InkPrimary,
+                    unfocusedTextColor = InkPrimary
+                ),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp)
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Password Field
+            Text(
+                text = "PASSWORD",
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = TextMuted
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = InsetGray,
+                    unfocusedContainerColor = InsetGray,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = InkPrimary,
+                    unfocusedTextColor = InkPrimary
+                ),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                            tint = TextMuted
+                        )
+                    }
+                }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Forgot Password Link
+            Text(
+                text = "Forgot password?",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextMuted,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .clickable { /* Prototype only */ }
+            )
+        }
+
+        // Bottom Content: Log In Button & Registration Link
+        Column(
+            modifier = Modifier.padding(top = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Button(
+                onClick = onLoginClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (username.isNotBlank() && password.isNotBlank()) LimeAccent else InsetGray,
+                    contentColor = InkPrimary
+                )
+            ) {
+                Text(
+                    text = "Log In",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "New to the road network? ",
+                    fontSize = 12.5.sp,
+                    color = TextMuted
+                )
+                Text(
+                    text = "Create account",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
+                    modifier = Modifier.clickable { onCreateAccountClick() }
+                )
+            }
+        }
+    }
+}
