@@ -16,6 +16,9 @@ import com.pupspc.mapalubak.screens.LoginScreen
 import com.pupspc.mapalubak.screens.SignUpScreen
 import com.pupspc.mapalubak.ui.theme.BaseBackground
 import com.pupspc.mapalubak.ui.theme.MapaLubakTheme
+import com.pupspc.mapalubak.screens.MapScreen
+import com.pupspc.mapalubak.screens.ReportScreen
+import com.pupspc.mapalubak.screens.ProfileScreen
 
 enum class AppScreen {
     LOGIN,
@@ -60,13 +63,13 @@ class MainActivity : ComponentActivity() {
                                 HomeScreen()
                             }
                             AppScreen.MAP -> {
-                                // MapScreen
+                                MapScreen()
                             }
                             AppScreen.REPORT -> {
-                                // ReportScreen
+                                ReportScreen()
                             }
                             AppScreen.PROFILE -> {
-                                // ProfileScreen
+                                ProfileScreen()
                             }
                         }
 
