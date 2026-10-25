@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.ui.theme.*
 
 @Composable
@@ -34,6 +35,10 @@ fun LoginScreen(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    
+    val isFormValid = username.isNotBlank() && password.isNotBlank()
 
     Column(
         modifier = modifier
@@ -164,22 +169,57 @@ fun LoginScreen(
             modifier = Modifier.padding(top = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            errorMessage?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+
             Button(
-                onClick = onLoginClick,
+                onClick = {
+                    if (isFormValid) {
+                        isLoading = true
+                        errorMessage = null
+                        FirebaseAuth.getInstance()
+                            .signInWithEmailAndPassword(username.trim(), password)
+                            .addOnCompleteListener { task ->
+                                isLoading = false
+                                if (task.isSuccessful) {
+                                    onLoginClick()
+                                } else {
+                                    errorMessage = task.exception?.localizedMessage ?: "Login failed"
+                                }
+                            }
+                    }
+                },
+                enabled = isFormValid && !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (username.isNotBlank() && password.isNotBlank()) LimeAccent else InsetGray,
-                    contentColor = InkPrimary
+                    containerColor = if (isFormValid) LimeAccent else InsetGray,
+                    contentColor = InkPrimary,
+                    disabledContainerColor = InsetGray,
+                    disabledContentColor = TextMuted
                 )
             ) {
-                Text(
-                    text = "Log In",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = InkPrimary,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Log In",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
