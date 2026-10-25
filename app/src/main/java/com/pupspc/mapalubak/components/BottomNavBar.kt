@@ -7,15 +7,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,15 +27,33 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.pupspc.mapalubak.ui.navigation.Screen
 import com.pupspc.mapalubak.ui.theme.*
 
 @Composable
 fun BottomNavBar(
-    selectedTab: Int,
-    onTabSelected: (Int) -> Unit,
+    navController: NavController,
     onRideActionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    fun navigateToTopLevel(route: String) {
+        navController.navigate(route) {
+            // Pop up to Home screen to avoid building a massive back stack
+            popUpTo(Screen.Home.route) {
+                saveState = true
+            }
+            // Avoid multiple copies of the same destination when reselecting
+            launchSingleTop = true
+            // Restore state when reselecting a previously selected item
+            restoreState = true
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -60,14 +79,14 @@ fun BottomNavBar(
                 NavBarItem(
                     icon = Icons.Default.Home,
                     label = "HOME",
-                    selected = selectedTab == 0,
-                    onClick = { onTabSelected(0) }
+                    selected = currentRoute == Screen.Home.route,
+                    onClick = { navigateToTopLevel(Screen.Home.route) }
                 )
                 NavBarItem(
                     icon = Icons.Default.Place,
                     label = "MAP",
-                    selected = selectedTab == 1,
-                    onClick = { onTabSelected(1) }
+                    selected = currentRoute == Screen.Map.route,
+                    onClick = { navigateToTopLevel(Screen.Map.route) }
                 )
 
                 // Middle Gap for the floating circular play button
@@ -76,14 +95,14 @@ fun BottomNavBar(
                 NavBarItem(
                     icon = Icons.Default.Info,
                     label = "REPORT",
-                    selected = selectedTab == 2,
-                    onClick = { onTabSelected(2) }
+                    selected = currentRoute == Screen.Report.route,
+                    onClick = { navigateToTopLevel(Screen.Report.route) }
                 )
                 NavBarItem(
                     icon = Icons.Default.Person,
                     label = "PROFILE",
-                    selected = selectedTab == 3,
-                    onClick = { onTabSelected(3) }
+                    selected = currentRoute == Screen.Profile.route,
+                    onClick = { navigateToTopLevel(Screen.Profile.route) }
                 )
             }
         }
