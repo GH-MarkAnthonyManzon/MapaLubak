@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import com.pupspc.mapalubak.ui.theme.*
 @Composable
 fun BottomNavBar(
     navController: NavController,
+    isRideActive: Boolean,
     onRideActionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -57,7 +59,8 @@ fun BottomNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 24.dp)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(top = 18.dp, bottom = 24.dp)
     ) {
         // Rounded Navigation Bar Card
         Card(
@@ -115,14 +118,14 @@ fun BottomNavBar(
                 .size(64.dp)
                 .shadow(elevation = 8.dp, shape = CircleShape, spotColor = LimeAccent)
                 .clip(CircleShape)
-                .background(LimeAccent)
+                .background(if (isRideActive) Color(0xFFFF3B30) else LimeAccent)
                 .clickable { onRideActionClick() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "Start Ride",
-                tint = InkPrimary,
+                imageVector = if (isRideActive) Icons.Default.Stop else Icons.Default.PlayArrow,
+                contentDescription = if (isRideActive) "Stop Ride" else "Start Ride",
+                tint = if (isRideActive) Color.White else InkPrimary,
                 modifier = Modifier.size(30.dp)
             )
         }

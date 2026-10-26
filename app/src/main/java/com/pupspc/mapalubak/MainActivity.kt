@@ -1,5 +1,13 @@
 package com.pupspc.mapalubak
 
+import android.content.IntentSender
+import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -43,6 +51,8 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
                 
+                var isRideActive by remember { mutableStateOf(false) }
+
                 val context = LocalContext.current
                 var hasLocationPermission by remember {
                     mutableStateOf(
@@ -64,8 +74,68 @@ class MainActivity : ComponentActivity() {
                                             permissions.getOrDefault(Manifest.permission.ACCESS_COARSE_LOCATION, false)
                 }
 
+                val settingResultRequest = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.StartIntentSenderForResult()
+                ) { activityResult ->
+                    if (activityResult.resultCode == android.app.Activity.RESULT_OK) {
+                        isRideActive = true
+                        Toast.makeText(context, "Ride tracking started", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Location must be enabled to start ride", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                val checkLocationSettings = {
+                    val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000).build()
+                    val builder = LocationSettingsRequest.Builder().addLocationRequest(locationRequest)
+                    val client = LocationServices.getSettingsClient(context)
+                    val task = client.checkLocationSettings(builder.build())
+
+                    task.addOnSuccessListener {
+                        if (isRideActive) {
+                            isRideActive = false
+                            Toast.makeText(context, "Ride stopped", Toast.LENGTH_SHORT).show()
+                        } else {
+                            isRideActive = true
+                            Toast.makeText(context, "Ride tracking started", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    task.addOnFailureListener { exception ->
+                        if (exception is ResolvableApiException) {
+                            try {
+                                settingResultRequest.launch(IntentSenderRequest.Builder(exception.resolution).build())
+                            } catch (sendEx: IntentSender.SendIntentException) {
+                                // Ignore
+                            }
+                        } else {
+                            Toast.makeText(context, "Location settings are inadequate", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
                 Scaffold(
-                    containerColor = BaseBackground
+                    containerColor = BaseBackground,
+                    bottomBar = {
+                        val isAuthScreen = currentRoute == Screen.Login.route || currentRoute == Screen.SignUp.route
+                        if (!isAuthScreen && currentRoute != null) {
+                            BottomNavBar(
+                                navController = navController,
+                                isRideActive = isRideActive,
+                                onRideActionClick = { 
+                                    if (!hasLocationPermission) {
+                                        locationPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                    } else {
+                                        checkLocationSettings()
+                                    }
+                                }
+                            )
+                        }
+                    }
                 ) { innerPadding ->
                     Box(
                         modifier = Modifier
@@ -105,7 +175,10 @@ class MainActivity : ComponentActivity() {
                                 HomeScreen()
                             }
                             composable(Screen.Map.route) {
-                                MapScreen(hasLocationPermission = hasLocationPermission)
+                                MapScreen(
+                                    hasLocationPermission = hasLocationPermission,
+                                    isRideActive = isRideActive
+                                )
                             }
                             composable(Screen.Report.route) {
                                 ReportScreen()
@@ -120,29 +193,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
-                        }
-
-                        // Bottom navigation bar is hidden on auth screens
-                        val isAuthScreen = currentRoute == Screen.Login.route || currentRoute == Screen.SignUp.route
-
-                        // We only show the BottomNavBar if it's not an auth screen and we have a valid route
-                        if (!isAuthScreen && currentRoute != null) {
-                            BottomNavBar(
-                                navController = navController,
-                                onRideActionClick = { 
-                                    if (!hasLocationPermission) {
-                                        locationPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                                Manifest.permission.ACCESS_COARSE_LOCATION
-                                            )
-                                        )
-                                    } else {
-                                        // TODO: Start Ride Service
-                                    }
-                                },
-                                modifier = Modifier.align(Alignment.BottomCenter)
-                            )
                         }
                     }
                 }
