@@ -13,36 +13,49 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.preference.PreferenceManager
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
 import com.pupspc.mapalubak.ui.theme.*
 
 @Composable
 fun MapScreen(
+    hasLocationPermission: Boolean,
     modifier: Modifier = Modifier
 ) {
     var selectedFilterTab by remember { mutableStateOf(0) } // 0 = My Detections, 1 = All Users
+    val context = LocalContext.current
+
+    // Initialize osmdroid configuration
+    LaunchedEffect(Unit) {
+        Configuration.getInstance().load(context, PreferenceManager.getDefaultSharedPreferences(context))
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(BaseBackground) // Fallback background if map is loading
     ) {
-        // TODO: Teammates will replace this Box with GoogleMaps(modifier = Modifier.fillMaxSize())
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFE8E8EC)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "[ Google Maps API Integration Layer ]",
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-                color = TextMuted
-            )
-        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                MapView(ctx).apply {
+                    setTileSource(TileSourceFactory.MAPNIK)
+                    setMultiTouchControls(true)
+                    
+                    // Default map location: Manila, Philippines
+                    controller.setZoom(15.0)
+                    controller.setCenter(GeoPoint(14.5995, 120.9842))
+                }
+            }
+        )
 
         // --- FLOATING OVERLAY 1: Top Filter Pill ("My Detections" / "All Users") ---
         Row(
