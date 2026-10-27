@@ -61,6 +61,12 @@ dependencies {
     // Navigation for Compose (switches between Home, Map, Report, Profile)
     implementation("androidx.navigation:navigation-compose:2.8.0")
 
+    // Location
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+
+    // OSMDroid (OpenStreetMap)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
+
     // Material Icons Extended (for Map, Chart, Sensor, and Play/Stop icons)
     implementation("androidx.compose.material:material-icons-extended:1.7.0")
 }
