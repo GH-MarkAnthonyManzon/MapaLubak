@@ -8,7 +8,18 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
+import android.os.Build
+import android.content.Intent
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.RideRecord
+import com.pupspc.mapalubak.data.model.RoutePoint
+import com.pupspc.mapalubak.state.RideStateManager
+import com.pupspc.mapalubak.service.RideTrackingService
+import kotlinx.coroutines.launch
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -51,7 +62,7 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
                 
-                var isRideActive by remember { mutableStateOf(false) }
+                val isRideActive by RideStateManager.isRideActive.collectAsStateWithLifecycle()
 
                 val context = LocalContext.current
                 var hasLocationPermission by remember {
@@ -78,7 +89,8 @@ class MainActivity : ComponentActivity() {
                     contract = ActivityResultContracts.StartIntentSenderForResult()
                 ) { activityResult ->
                     if (activityResult.resultCode == android.app.Activity.RESULT_OK) {
-                        isRideActive = true
+                        val serviceIntent = Intent(context, RideTrackingService::class.java)
+                        ContextCompat.startForegroundService(context, serviceIntent)
                         Toast.makeText(context, "Ride tracking started", Toast.LENGTH_SHORT).show()
                     } else {
                         Toast.makeText(context, "Location must be enabled to start ride", Toast.LENGTH_SHORT).show()
@@ -92,11 +104,41 @@ class MainActivity : ComponentActivity() {
                     val task = client.checkLocationSettings(builder.build())
 
                     task.addOnSuccessListener {
+                        val serviceIntent = Intent(context, RideTrackingService::class.java)
                         if (isRideActive) {
-                            isRideActive = false
-                            Toast.makeText(context, "Ride stopped", Toast.LENGTH_SHORT).show()
+                            context.stopService(serviceIntent)
+                            
+                            // Post-Ride Auto-Save Logic
+                            val uid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                            val distance = RideStateManager.rideDistanceKm.value
+                            val durationSec = RideStateManager.rideDurationSeconds.value
+                            val points = RideStateManager.routePoints.value.map { RoutePoint(it.latitude, it.longitude) }
+
+                            if (distance > 0.0 && durationSec > 0) {
+                                val rideRecord = RideRecord(
+                                    userId = uid,
+                                    startTime = System.currentTimeMillis() - (durationSec * 1000),
+                                    endTime = System.currentTimeMillis(),
+                                    distanceKm = distance,
+                                    durationMin = durationSec / 60,
+                                    bumpCount = 0, // Mocked for now until IoT integration
+                                    routePoints = points,
+                                    syncStatus = "Pending"
+                                )
+
+                                lifecycleScope.launch {
+                                    val success = FirestoreManager.saveRide(rideRecord)
+                                    if (success) {
+                                        Toast.makeText(context, "Ride Saved: ${String.format("%.1f", distance)} km in ${durationSec / 60} min", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(context, "Failed to save ride to cloud.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            } else {
+                                Toast.makeText(context, "Ride stopped (Too short to save)", Toast.LENGTH_SHORT).show()
+                            }
                         } else {
-                            isRideActive = true
+                            ContextCompat.startForegroundService(context, serviceIntent)
                             Toast.makeText(context, "Ride tracking started", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -123,12 +165,14 @@ class MainActivity : ComponentActivity() {
                                 isRideActive = isRideActive,
                                 onRideActionClick = { 
                                     if (!hasLocationPermission) {
-                                        locationPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                                Manifest.permission.ACCESS_COARSE_LOCATION
-                                            )
+                                        val permissionsToRequest = mutableListOf(
+                                            android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                            android.Manifest.permission.ACCESS_COARSE_LOCATION
                                         )
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            permissionsToRequest.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                        locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
                                     } else {
                                         checkLocationSettings()
                                     }

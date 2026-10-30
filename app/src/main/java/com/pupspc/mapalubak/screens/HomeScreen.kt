@@ -19,11 +19,33 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
     var isSensorActive by remember { mutableStateOf(true) }
+    var userName by remember { mutableStateOf("Rider") }
+    
+    val durationSeconds by RideStateManager.rideDurationSeconds.collectAsStateWithLifecycle()
+    val distanceKm by RideStateManager.rideDistanceKm.collectAsStateWithLifecycle()
+
+    val formattedDuration = String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)
+    val formattedDistance = String.format("%.1f", distanceKm)
+
+    LaunchedEffect(Unit) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid != null) {
+            val userRecord = FirestoreManager.getUser(uid)
+            if (userRecord != null && userRecord.fullName.isNotBlank()) {
+                // Get the first name
+                userName = userRecord.fullName.split(" ").firstOrNull() ?: "Rider"
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -40,7 +62,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                text = "Ride safe,\nJuan.",
+                text = "Ride safe,\n${userName}.",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = InkPrimary,
@@ -138,14 +160,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             StatCard(
                 modifier = Modifier.weight(1f),
                 label = "DURATION",
-                value = "42:15",
+                value = formattedDuration,
                 unit = "min",
                 isDark = false
             )
             StatCard(
                 modifier = Modifier.weight(1f),
                 label = "DISTANCE",
-                value = "12.4",
+                value = formattedDistance,
                 unit = "km",
                 isDark = false
             )

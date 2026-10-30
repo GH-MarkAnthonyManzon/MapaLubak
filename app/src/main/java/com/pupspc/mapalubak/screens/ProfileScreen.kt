@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.ui.theme.*
 
 @Composable
@@ -30,6 +32,23 @@ fun ProfileScreen(
 ) {
     var notificationsEnabled by remember { mutableStateOf(true) }
     var dpwhSharingEnabled by remember { mutableStateOf(true) }
+    var userFullName by remember { mutableStateOf("Loading...") }
+
+    LaunchedEffect(Unit) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid != null) {
+            val userRecord = FirestoreManager.getUser(uid)
+            if (userRecord != null) {
+                userFullName = userRecord.fullName.ifBlank { "Unknown Rider" }
+                notificationsEnabled = userRecord.notificationsEnabled
+                dpwhSharingEnabled = userRecord.dpwhConsent
+            } else {
+                userFullName = "Rider"
+            }
+        } else {
+            userFullName = "Guest"
+        }
+    }
 
     Column(
         modifier = modifier
@@ -69,7 +88,7 @@ fun ProfileScreen(
                 // Name & Subtitle
                 Column {
                     Text(
-                        text = "Juan Flordeliza",
+                        text = userFullName,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = InkPrimary
