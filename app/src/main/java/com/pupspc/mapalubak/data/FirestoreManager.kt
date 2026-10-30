@@ -1,6 +1,7 @@
 package com.pupspc.mapalubak.data
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.pupspc.mapalubak.data.model.DetectionRecord
 import com.pupspc.mapalubak.data.model.RideRecord
 import com.pupspc.mapalubak.data.model.UserRecord
 import kotlinx.coroutines.tasks.await
@@ -35,6 +36,21 @@ object FirestoreManager {
         } catch (e: Exception) {
             e.printStackTrace()
             false
+        }
+    }
+
+    suspend fun getDetections(userId: String? = null): List<DetectionRecord> {
+        return try {
+            val query = if (userId != null) {
+                db.collection("detections").whereEqualTo("userId", userId)
+            } else {
+                db.collection("detections")
+            }
+            val snapshot = query.get().await()
+            snapshot.toObjects(DetectionRecord::class.java)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
         }
     }
 }

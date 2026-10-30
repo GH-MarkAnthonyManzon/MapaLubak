@@ -24,6 +24,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import androidx.core.content.ContextCompat
+import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.DetectionRecord
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
@@ -33,6 +39,7 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
@@ -53,6 +60,17 @@ fun MapScreen(
     var isSatelliteMap by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    var detections by remember { mutableStateOf<List<DetectionRecord>>(emptyList()) }
+
+    LaunchedEffect(selectedFilterTab) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        detections = if (selectedFilterTab == 0 && uid != null) {
+            FirestoreManager.getDetections(uid)
+        } else {
+            FirestoreManager.getDetections(null)
+        }
+    }
+
     // REMOVED: val routePoints by RideStateManager.routePoints.collectAsStateWithLifecycle()
     // We remove the state observation from here so MapScreen does not recompose every second.
 
@@ -123,6 +141,36 @@ fun MapScreen(
                 map.invalidate()
             }
         }
+    }
+    
+    // Decoupled Coroutine for Drawing Detection Markers
+    LaunchedEffect(detections, mapViewRef) {
+        val map = mapViewRef ?: return@LaunchedEffect
+        
+        // Remove existing hazard markers
+        map.overlays.removeAll { it is Marker }
+        
+        // Add new markers
+        for (detection in detections) {
+            val marker = Marker(map)
+            marker.position = GeoPoint(detection.latitude, detection.longitude)
+            marker.title = "Road: ${detection.roadName.ifBlank { "Unknown" }}"
+            marker.snippet = "Severity: ${detection.severity}\nTime: ${java.util.Date(detection.timestamp)}"
+            
+            // Set Color based on severity
+            val drawable = ContextCompat.getDrawable(context, org.osmdroid.library.R.drawable.marker_default)?.mutate()
+            val color = when (detection.severity.lowercase()) {
+                "minor" -> android.graphics.Color.GREEN
+                "moderate" -> android.graphics.Color.YELLOW
+                "severe" -> android.graphics.Color.RED
+                else -> android.graphics.Color.GRAY
+            }
+            drawable?.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY)
+            marker.icon = drawable
+            
+            map.overlays.add(marker)
+        }
+        map.invalidate()
     }
 
     Box(
