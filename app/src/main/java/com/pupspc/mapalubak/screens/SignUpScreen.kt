@@ -31,7 +31,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.UserRecord
 import com.pupspc.mapalubak.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun SignUpScreen(
@@ -40,6 +43,7 @@ fun SignUpScreen(
     onNavigateToLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -48,8 +52,11 @@ fun SignUpScreen(
     var isConsentChecked by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    
+    val coroutineScope = rememberCoroutineScope()
 
-    val isFormValid = email.isNotBlank() &&
+    val isFormValid = fullName.isNotBlank() &&
+            email.isNotBlank() &&
             password.isNotBlank() &&
             confirmPassword.isNotBlank() &&
             password == confirmPassword &&
@@ -115,6 +122,37 @@ fun SignUpScreen(
             )
 
             Spacer(modifier = Modifier.height(32.dp))
+
+            // Full Name Field
+            Text(
+                text = "FULL NAME",
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = TextMuted
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = fullName,
+                onValueChange = { fullName = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = InsetGray,
+                    unfocusedContainerColor = InsetGray,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = InkPrimary,
+                    unfocusedTextColor = InkPrimary
+                ),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Email Field
             Text(
@@ -290,12 +328,32 @@ fun SignUpScreen(
                         isLoading = true
                         errorMessage = null
                         FirebaseAuth.getInstance()
-                            .createUserWithEmailAndPassword(email, password)
+                            .createUserWithEmailAndPassword(email.trim(), password)
                             .addOnCompleteListener { task ->
-                                isLoading = false
                                 if (task.isSuccessful) {
-                                    onSignUpSuccess()
+                                    val user = task.result?.user
+                                    if (user != null) {
+                                        val userRecord = UserRecord(
+                                            fullName = fullName.trim(),
+                                            email = email.trim(),
+                                            dpwhConsent = isConsentChecked,
+                                            notificationsEnabled = true // Default value
+                                        )
+                                        coroutineScope.launch {
+                                            val success = FirestoreManager.saveUser(user.uid, userRecord)
+                                            isLoading = false
+                                            if (success) {
+                                                onSignUpSuccess()
+                                            } else {
+                                                errorMessage = "Account created but failed to save profile."
+                                            }
+                                        }
+                                    } else {
+                                        isLoading = false
+                                        onSignUpSuccess()
+                                    }
                                 } else {
+                                    isLoading = false
                                     errorMessage = task.exception?.localizedMessage ?: "Sign up failed"
                                 }
                             }

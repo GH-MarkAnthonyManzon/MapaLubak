@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Location
 import android.location.LocationManager
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -32,6 +33,8 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import org.osmdroid.views.overlay.Polyline
+import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
 
 object MapStateManager {
@@ -50,6 +53,25 @@ fun MapScreen(
     var isSatelliteMap by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    // REMOVED: val routePoints by RideStateManager.routePoints.collectAsStateWithLifecycle()
+    // We remove the state observation from here so MapScreen does not recompose every second.
+
+    // Decoupled Coroutine for High-Frequency Polyline Updates
+    // This listens to routePoints and updates the map directly, WITHOUT triggering a Compose recomposition of the screen.
+    LaunchedEffect(mapViewRef) {
+        val map = mapViewRef ?: return@LaunchedEffect
+        RideStateManager.routePoints.collect { points ->
+            val polyline = map.overlays.filterIsInstance<Polyline>().firstOrNull() ?: Polyline().apply {
+                outlinePaint.color = android.graphics.Color.GREEN
+                outlinePaint.strokeWidth = 10f
+                map.overlays.add(this)
+            }
+            if (polyline.actualPoints.size != points.size) {
+                polyline.setPoints(points)
+                map.invalidate()
+            }
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -82,6 +104,23 @@ fun MapScreen(
                 return baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
                         MapTileIndex.getY(pMapTileIndex) + "/" +
                         MapTileIndex.getX(pMapTileIndex)
+            }
+        }
+    }
+
+    // Decoupled Coroutine for High-Frequency Polyline Updates
+    // This listens to routePoints and updates the map directly, WITHOUT triggering a Compose recomposition of the screen.
+    LaunchedEffect(mapViewRef) {
+        val map = mapViewRef ?: return@LaunchedEffect
+        RideStateManager.routePoints.collect { points ->
+            val polyline = map.overlays.filterIsInstance<Polyline>().firstOrNull() ?: Polyline().apply {
+                outlinePaint.color = android.graphics.Color.GREEN
+                outlinePaint.strokeWidth = 10f
+                map.overlays.add(this)
+            }
+            if (polyline.actualPoints.size != points.size) {
+                polyline.setPoints(points)
+                map.invalidate()
             }
         }
     }
@@ -119,11 +158,21 @@ fun MapScreen(
                     controller.setZoom(MapStateManager.lastKnownZoom)
                     controller.setCenter(initialPoint ?: GeoPoint(14.5995, 120.9842))
 
-                    // Location overlay utilizing both GPS and Network provider (for indoor/urban fixes)
+                    // Location overlay utilizing both GPS and Network providers for fast locks
                     val provider = GpsMyLocationProvider(ctx).apply {
+                        addLocationSource(LocationManager.GPS_PROVIDER)
                         addLocationSource(LocationManager.NETWORK_PROVIDER)
                     }
-                    val locationOverlay = MyLocationNewOverlay(provider, this)
+                    
+                    // Custom Overlay to filter out wild 300m Wi-Fi jumps from the UI
+                    val locationOverlay = object : MyLocationNewOverlay(provider, this) {
+                        override fun setLocation(location: Location?) {
+                            // Only move the blue dot and camera if accuracy is 50 meters or better
+                            if (location != null && location.hasAccuracy() && location.accuracy <= 50.0f) {
+                                super.setLocation(location)
+                            }
+                        }
+                    }
                     this.overlays.add(locationOverlay)
 
                     if (hasLocationPermission) {
@@ -143,17 +192,21 @@ fun MapScreen(
                 // Toggle Tile Source between Street View and Satellite View
                 mapView.setTileSource(if (isSatelliteMap) esriSatellite else TileSourceFactory.MAPNIK)
 
+                // Handle Location Tracking
                 val overlay = mapView.overlays.filterIsInstance<MyLocationNewOverlay>().firstOrNull()
                 if (hasLocationPermission) {
                     overlay?.enableMyLocation()
                     if (isRideActive) {
                         overlay?.enableFollowLocation()
-                        overlay?.myLocation?.let { mapView.controller.animateTo(it) }
+                        // REMOVED: overlay?.myLocation?.let { mapView.controller.animateTo(it) } 
+                        // Removing this stops the map from fighting the user when they try to pan.
                     }
                 } else {
                     overlay?.disableMyLocation()
                     overlay?.disableFollowLocation()
                 }
+                
+                // Polyline drawing is now handled in the LaunchedEffect above to prevent flickering!
             }
         )
 

@@ -57,6 +57,7 @@ dependencies {
     // Firebase
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
 
     // Navigation for Compose (switches between Home, Map, Report, Profile)
     implementation("androidx.navigation:navigation-compose:2.8.0")
