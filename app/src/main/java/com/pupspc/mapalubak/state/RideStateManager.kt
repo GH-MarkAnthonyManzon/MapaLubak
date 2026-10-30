@@ -1,5 +1,6 @@
 package com.pupspc.mapalubak.state
 
+import com.pupspc.mapalubak.data.model.DetectionRecord
 import org.osmdroid.util.GeoPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,12 @@ object RideStateManager {
     private val _routePoints = MutableStateFlow<List<GeoPoint>>(emptyList())
     val routePoints: StateFlow<List<GeoPoint>> = _routePoints.asStateFlow()
 
+    private val _currentLocation = MutableStateFlow<GeoPoint?>(null)
+    val currentLocation: StateFlow<GeoPoint?> = _currentLocation.asStateFlow()
+
+    private val _severePotholes = MutableStateFlow<List<DetectionRecord>>(emptyList())
+    val severePotholes: StateFlow<List<DetectionRecord>> = _severePotholes.asStateFlow()
+
     fun setRideActive(active: Boolean) {
         _isRideActive.value = active
     }
@@ -28,16 +35,21 @@ object RideStateManager {
     }
 
     fun addRoutePoint(point: GeoPoint) {
-        val currentList = _routePoints.value
-        if (currentList.isNotEmpty()) {
-            val lastPoint = currentList.last()
-            val distance = calculateHaversineDistance(
-                lastPoint.latitude, lastPoint.longitude,
-                point.latitude, point.longitude
-            )
-            _rideDistanceKm.value += distance
+        _currentLocation.value = point // Always update current location for proximity alerts
+        
+        // Only accumulate points and distance if a ride is actually active!
+        if (_isRideActive.value) {
+            val currentList = _routePoints.value
+            if (currentList.isNotEmpty()) {
+                val lastPoint = currentList.last()
+                val distance = calculateHaversineDistance(
+                    lastPoint.latitude, lastPoint.longitude,
+                    point.latitude, point.longitude
+                )
+                _rideDistanceKm.value += distance
+            }
+            _routePoints.value = currentList + point
         }
-        _routePoints.value = currentList + point
     }
 
     fun resetRide() {
@@ -46,7 +58,11 @@ object RideStateManager {
         _routePoints.value = emptyList()
     }
 
-    private fun calculateHaversineDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    fun updateSeverePotholes(potholes: List<DetectionRecord>) {
+        _severePotholes.value = potholes
+    }
+
+    fun calculateHaversineDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val r = 6371.0 // Radius of earth in kilometers
         val dLat = Math.toRadians(lat2 - lat1)
         val dLon = Math.toRadians(lon2 - lon1)

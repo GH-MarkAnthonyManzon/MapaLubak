@@ -20,6 +20,7 @@ import com.pupspc.mapalubak.data.model.RoutePoint
 import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.service.RideTrackingService
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -42,6 +43,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import com.pupspc.mapalubak.components.BottomNavBar
 import com.pupspc.mapalubak.screens.HomeScreen
 import com.pupspc.mapalubak.screens.LoginScreen
@@ -63,6 +66,8 @@ class MainActivity : ComponentActivity() {
                 val currentRoute = navBackStackEntry?.destination?.route
                 
                 val isRideActive by RideStateManager.isRideActive.collectAsStateWithLifecycle()
+                val currentLocation by RideStateManager.currentLocation.collectAsStateWithLifecycle()
+                val severePotholes by RideStateManager.severePotholes.collectAsStateWithLifecycle()
 
                 val context = LocalContext.current
                 var hasLocationPermission by remember {
@@ -155,6 +160,42 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Global Proximity Alert Engine
+                var lastAlertedPotholeId by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(currentLocation) {
+                    val currentLoc = currentLocation
+                    if (currentLoc != null && severePotholes.isNotEmpty()) {
+                        var minDistance = Double.MAX_VALUE
+                        var closestPotholeId: String? = null
+                        var closestRoadName: String? = null
+
+                        for (pothole in severePotholes) {
+                            val distanceKm = RideStateManager.calculateHaversineDistance(
+                                currentLoc.latitude, currentLoc.longitude,
+                                pothole.latitude, pothole.longitude
+                            )
+
+                            if (distanceKm < minDistance) {
+                                minDistance = distanceKm
+                                // Using the timestamp/roadname combo as a unique ID for the debounce
+                                closestPotholeId = "${pothole.timestamp}_${pothole.latitude}"
+                                closestRoadName = pothole.roadName
+                            }
+                        }
+
+                        // Trigger alert if within 100 meters (0.1 km)
+                        if (minDistance <= 0.1) {
+                            if (lastAlertedPotholeId != closestPotholeId) {
+                                Toast.makeText(context, "⚠️ HAZARD: Approaching ${closestRoadName?.ifBlank { "Unknown Road" }}!", Toast.LENGTH_LONG).show()
+                                lastAlertedPotholeId = closestPotholeId
+                            }
+                        } else if (minDistance > 0.15) {
+                            // Reset the debounce if they drive away (more than 150m away)
+                            lastAlertedPotholeId = null
+                        }
+                    }
+                }
+
                 Scaffold(
                     containerColor = BaseBackground,
                     bottomBar = {
@@ -218,7 +259,15 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.Home.route) {
                                 HomeScreen()
                             }
-                            composable(Screen.Map.route) {
+                            composable(
+                                route = Screen.Map.route,
+                                deepLinks = listOf(
+                                    navDeepLink { uriPattern = "https://mapalubak.app/share/{token}" }
+                                )
+                            ) { backStackEntry ->
+                                // If the user came from a deep link, the token will be available here!
+                                // val sharedToken = backStackEntry.arguments?.getString("token")
+                                
                                 MapScreen(
                                     hasLocationPermission = hasLocationPermission,
                                     isRideActive = isRideActive
