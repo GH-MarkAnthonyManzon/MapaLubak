@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen(
@@ -33,9 +34,10 @@ fun ProfileScreen(
     var notificationsEnabled by remember { mutableStateOf(true) }
     var dpwhSharingEnabled by remember { mutableStateOf(true) }
     var userFullName by remember { mutableStateOf("Loading...") }
+    val coroutineScope = rememberCoroutineScope()
+    val uid = FirebaseAuth.getInstance().currentUser?.uid
 
     LaunchedEffect(Unit) {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid != null) {
             val userRecord = FirestoreManager.getUser(uid)
             if (userRecord != null) {
@@ -165,7 +167,14 @@ fun ProfileScreen(
                 ProfileToggleRow(
                     title = "Notifications",
                     checked = notificationsEnabled,
-                    onCheckedChange = { notificationsEnabled = it }
+                    onCheckedChange = { 
+                        notificationsEnabled = it 
+                        uid?.let { id ->
+                            coroutineScope.launch {
+                                FirestoreManager.updateUserPreferences(id, notificationsEnabled, dpwhSharingEnabled)
+                            }
+                        }
+                    }
                 )
 
                 HorizontalDivider(color = InsetGray, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
@@ -185,7 +194,14 @@ fun ProfileScreen(
                     title = "DPWH Data Sharing",
                     subtitle = "Share anonymized detections",
                     checked = dpwhSharingEnabled,
-                    onCheckedChange = { dpwhSharingEnabled = it }
+                    onCheckedChange = { 
+                        dpwhSharingEnabled = it 
+                        uid?.let { id ->
+                            coroutineScope.launch {
+                                FirestoreManager.updateUserPreferences(id, notificationsEnabled, dpwhSharingEnabled)
+                            }
+                        }
+                    }
                 )
             }
         }

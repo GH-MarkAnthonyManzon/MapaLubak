@@ -5,6 +5,7 @@ import com.pupspc.mapalubak.data.model.DetectionRecord
 import com.pupspc.mapalubak.data.model.RideRecord
 import com.pupspc.mapalubak.data.model.UserRecord
 import kotlinx.coroutines.tasks.await
+import java.util.UUID
 
 object FirestoreManager {
     private val db = FirebaseFirestore.getInstance()
@@ -29,6 +30,20 @@ object FirestoreManager {
         }
     }
 
+    suspend fun updateUserPreferences(uid: String, notificationsEnabled: Boolean, dpwhConsent: Boolean): Boolean {
+        return try {
+            val updates = mapOf(
+                "notificationsEnabled" to notificationsEnabled,
+                "dpwhConsent" to dpwhConsent
+            )
+            db.collection("users").document(uid).update(updates).await()
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
     suspend fun saveRide(rideRecord: RideRecord): Boolean {
         return try {
             db.collection("rides").add(rideRecord).await()
@@ -36,6 +51,38 @@ object FirestoreManager {
         } catch (e: Exception) {
             e.printStackTrace()
             false
+        }
+    }
+
+    suspend fun getUserRides(userId: String): List<RideRecord> {
+        return try {
+            val snapshot = db.collection("rides")
+                .whereEqualTo("userId", userId)
+                .get()
+                .await()
+            val rides = snapshot.toObjects(RideRecord::class.java)
+            // Sort locally to avoid needing a Composite Index in Firestore
+            rides.sortedByDescending { it.startTime }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
+    }
+
+    suspend fun generateShareLink(rideId: String, userId: String): String? {
+        return try {
+            val token = UUID.randomUUID().toString()
+            val shareData = hashMapOf(
+                "rideId" to rideId,
+                "userId" to userId,
+                "token" to token,
+                "createdAt" to System.currentTimeMillis()
+            )
+            db.collection("shared_links").document(token).set(shareData).await()
+            "https://mapalubak.app/share/$token"
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 

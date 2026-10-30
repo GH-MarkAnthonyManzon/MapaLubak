@@ -212,12 +212,14 @@ fun MapScreen(
                         addLocationSource(LocationManager.NETWORK_PROVIDER)
                     }
                     
-                    // Custom Overlay to filter out wild 300m Wi-Fi jumps from the UI
+                    // Custom Overlay to filter out wild 300m Wi-Fi jumps from the UI and feed proximity engine
                     val locationOverlay = object : MyLocationNewOverlay(provider, this) {
                         override fun setLocation(location: Location?) {
                             // Only move the blue dot and camera if accuracy is 50 meters or better
                             if (location != null && location.hasAccuracy() && location.accuracy <= 50.0f) {
                                 super.setLocation(location)
+                                // Feed the global state so proximity alerts work even when a ride isn't active!
+                                RideStateManager.addRoutePoint(GeoPoint(location.latitude, location.longitude))
                             }
                         }
                     }

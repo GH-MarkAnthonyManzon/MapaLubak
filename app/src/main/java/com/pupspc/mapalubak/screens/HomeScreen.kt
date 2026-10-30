@@ -22,13 +22,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.DetectionRecord
 import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
     var isSensorActive by remember { mutableStateOf(true) }
     var userName by remember { mutableStateOf("Rider") }
+    var activeProximityAlert by remember { mutableStateOf<DetectionRecord?>(null) }
     
     val durationSeconds by RideStateManager.rideDurationSeconds.collectAsStateWithLifecycle()
     val distanceKm by RideStateManager.rideDistanceKm.collectAsStateWithLifecycle()
@@ -45,6 +50,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 userName = userRecord.fullName.split(" ").firstOrNull() ?: "Rider"
             }
         }
+        // Fetch all global detections, but only keep the severe ones for alerts
+        val severeList = FirestoreManager.getDetections(null).filter { it.severity.lowercase() == "severe" }
+        RideStateManager.updateSeverePotholes(severeList)
     }
 
     Column(
@@ -182,37 +190,39 @@ fun HomeScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Hazard Inset Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(InsetGray)
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = "Alert",
-                    tint = WarningAmber,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Possible severe pothole detected near Aguinaldo Highway",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = InkPrimary,
-                        lineHeight = 18.sp
+        // Hazard Inset Card (Proximity Alert)
+        if (activeProximityAlert != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(InsetGray)
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = "Alert",
+                        tint = WarningAmber,
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "2 mins ago",
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = TextMuted
-                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = "SEVERE HAZARD: ${activeProximityAlert?.roadName?.ifBlank { "Unknown Road" }}",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkPrimary,
+                            lineHeight = 18.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Approaching within 100m",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = TextMuted
+                        )
+                    }
                 }
             }
         }

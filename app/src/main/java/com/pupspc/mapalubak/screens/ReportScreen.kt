@@ -6,6 +6,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,16 +15,85 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.DetectionRecord
+import com.pupspc.mapalubak.data.model.RideRecord
 import com.pupspc.mapalubak.ui.theme.*
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ReportScreen(
     modifier: Modifier = Modifier
 ) {
+    var rides by remember { mutableStateOf<List<RideRecord>>(emptyList()) }
+    var detections by remember { mutableStateOf<List<DetectionRecord>>(emptyList()) }
+    var currentWeekText by remember { mutableStateOf("Loading...") }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid != null) {
+            rides = FirestoreManager.getUserRides(uid)
+            detections = FirestoreManager.getDetections(uid)
+        }
+        
+        // Calculate the current week (Sunday to Saturday)
+        val calendar = Calendar.getInstance()
+        
+        // Find the most recent Sunday
+        while (calendar.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) {
+            calendar.add(Calendar.DATE, -1)
+        }
+        
+        val format = SimpleDateFormat("MMM d", Locale.getDefault())
+        val startOfWeek = format.format(calendar.time).uppercase(Locale.getDefault())
+        
+        // Add 6 days to get Saturday
+        calendar.add(Calendar.DATE, 6)
+        val endOfWeek = format.format(calendar.time).uppercase(Locale.getDefault())
+        
+        currentWeekText = "$startOfWeek - $endOfWeek"
+    }
+
+    val totalDistance = rides.sumOf { it.distanceKm }
+    val formattedDistance = String.format("%.1f", totalDistance)
+
+    // Calculate daily detections for the bar chart
+    val dailyCounts = IntArray(7) // Mon=0, Tue=1, ..., Sun=6
+    val calendar = Calendar.getInstance()
+    var maxDailyDetections = 0
+    var peakDayIndex = -1
+
+    for (d in detections) {
+        calendar.timeInMillis = d.timestamp
+        // Calendar.DAY_OF_WEEK returns Sun=1, Mon=2, ... Sat=7. Convert to Mon=0...Sun=6.
+        val dayIndex = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        dailyCounts[dayIndex]++
+    }
+
+    for (i in dailyCounts.indices) {
+        if (dailyCounts[i] > maxDailyDetections) {
+            maxDailyDetections = dailyCounts[i]
+            peakDayIndex = i
+        }
+    }
+
+    val daysOfWeek = listOf("M", "T", "W", "T", "F", "S", "S")
+    val peakDayName = if (peakDayIndex != -1) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[peakDayIndex] else ""
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -33,7 +104,7 @@ fun ReportScreen(
     ) {
         // --- Header Section ---
         Text(
-            text = "OCT 6 - OCT 12",
+            text = currentWeekText,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
@@ -61,18 +132,18 @@ fun ReportScreen(
             ReportStatCard(
                 modifier = Modifier.weight(1f),
                 label = "RIDES",
-                value = "9"
+                value = rides.size.toString()
             )
             ReportStatCard(
                 modifier = Modifier.weight(1.1f),
                 label = "DISTANCE",
-                value = "84.3",
+                value = formattedDistance,
                 unit = "km"
             )
             ReportStatCard(
                 modifier = Modifier.weight(1f),
                 label = "DETECTIONS",
-                value = "54"
+                value = detections.size.toString()
             )
         }
 
@@ -94,7 +165,7 @@ fun ReportScreen(
                 ) {
                     SectionLabel(text = "DAILY DETECTIONS")
                     Text(
-                        text = "14 on Thu",
+                        text = if (maxDailyDetections > 0) "$maxDailyDetections on $peakDayName" else "No Data",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = InkPrimary
@@ -109,13 +180,16 @@ fun ReportScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    TelemetryBar(day = "M", heightFraction = 0.35f, isActive = false)
-                    TelemetryBar(day = "T", heightFraction = 0.5f, isActive = false)
-                    TelemetryBar(day = "W", heightFraction = 0.2f, isActive = false)
-                    TelemetryBar(day = "T", heightFraction = 0.95f, isActive = true) // Thursday peak
-                    TelemetryBar(day = "F", heightFraction = 0.75f, isActive = true) // Friday high
-                    TelemetryBar(day = "S", heightFraction = 0.15f, isActive = false)
-                    TelemetryBar(day = "S", heightFraction = 0.4f, isActive = false)
+                    for (i in 0 until 7) {
+                        val fraction = if (maxDailyDetections > 0) dailyCounts[i].toFloat() / maxDailyDetections else 0f
+                        // Prevent the bar from completely disappearing if it's 0, give it a tiny height
+                        val visualFraction = if (fraction < 0.05f) 0.05f else fraction
+                        TelemetryBar(
+                            day = daysOfWeek[i],
+                            heightFraction = visualFraction,
+                            isActive = (i == peakDayIndex && maxDailyDetections > 0)
+                        )
+                    }
                 }
             }
         }
@@ -127,30 +201,43 @@ fun ReportScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActivityLogCard(
-                title = "Mon · Home → Ortigas",
-                subtitle = "12.4 km · 14 bumps",
-                syncStatus = "Synced to DPWH/LGU",
-                isSynced = true
-            )
-            ActivityLogCard(
-                title = "Sun · Cavite loop",
-                subtitle = "31.8 km · 7 bumps",
-                syncStatus = "Synced to DPWH/LGU",
-                isSynced = true
-            )
-            ActivityLogCard(
-                title = "Fri · Aguinaldo Hwy",
-                subtitle = "18.2 km · 11 bumps",
-                syncStatus = "Synced to DPWH/LGU",
-                isSynced = true
-            )
-            ActivityLogCard(
-                title = "Thu · Commute",
-                subtitle = "8.1 km · 14 bumps",
-                syncStatus = "Pending",
-                isSynced = false
-            )
+            if (rides.isEmpty()) {
+                Text(
+                    text = "No rides recorded yet.",
+                    fontSize = 14.sp,
+                    color = TextMuted,
+                    modifier = Modifier.padding(vertical = 20.dp)
+                )
+            } else {
+                val dateFormat = SimpleDateFormat("EEE", Locale.getDefault())
+                rides.forEach { ride ->
+                    val dayStr = dateFormat.format(Date(ride.startTime))
+                    val distStr = String.format("%.1f", ride.distanceKm)
+                    ActivityLogCard(
+                        title = "$dayStr · Ride Session",
+                        subtitle = "$distStr km · ${ride.bumpCount} bumps",
+                        syncStatus = ride.syncStatus,
+                        isSynced = ride.syncStatus != "Pending",
+                        onShareClick = {
+                            coroutineScope.launch {
+                                // ride.userId acts as the rideId for now until we add a proper ID field to RideRecord
+                                // For true uniqueness, we use startTime to generate a pseudo-ID if rideId isn't on the model
+                                val pseudoRideId = ride.userId + "_" + ride.startTime 
+                                val link = FirestoreManager.generateShareLink(pseudoRideId, ride.userId)
+                                if (link != null) {
+                                    val sendIntent = Intent().apply {
+                                        action = Intent.ACTION_SEND
+                                        putExtra(Intent.EXTRA_TEXT, "Check out my ride on MapaLubak: $link")
+                                        type = "text/plain"
+                                    }
+                                    val shareIntent = Intent.createChooser(sendIntent, "Share Ride")
+                                    context.startActivity(shareIntent)
+                                }
+                            }
+                        }
+                    )
+                }
+            }
         }
     }
 }
@@ -253,7 +340,8 @@ fun ActivityLogCard(
     title: String,
     subtitle: String,
     syncStatus: String,
-    isSynced: Boolean
+    isSynced: Boolean,
+    onShareClick: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -286,31 +374,44 @@ fun ActivityLogCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Sync Status Badge Pill
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(InkPrimary)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onShareClick != null) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share Ride",
+                        tint = TextMuted,
                         modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (isSynced) LimeAccent else TextMuted)
+                            .size(20.dp)
+                            .clickable { onShareClick() }
                     )
-                    Text(
-                        text = syncStatus,
-                        fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                }
+
+                // Sync Status Badge Pill
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(InkPrimary)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (isSynced) LimeAccent else TextMuted)
+                        )
+                        Text(
+                            text = syncStatus,
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }
