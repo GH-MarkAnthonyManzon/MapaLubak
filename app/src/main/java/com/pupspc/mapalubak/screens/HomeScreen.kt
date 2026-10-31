@@ -37,6 +37,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     
     val durationSeconds by RideStateManager.rideDurationSeconds.collectAsStateWithLifecycle()
     val distanceKm by RideStateManager.rideDistanceKm.collectAsStateWithLifecycle()
+    val bumpCount by RideStateManager.bumpCount.collectAsStateWithLifecycle()
 
     val formattedDuration = String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)
     val formattedDistance = String.format("%.1f", distanceKm)
@@ -182,7 +183,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             StatCard(
                 modifier = Modifier.weight(1f),
                 label = "ABNORMAL",
-                value = "14",
+                value = bumpCount.toString(),
                 unit = "Bumps",
                 isDark = true
             )

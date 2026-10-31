@@ -17,6 +17,9 @@ object RideStateManager {
     private val _rideDistanceKm = MutableStateFlow(0.0)
     val rideDistanceKm: StateFlow<Double> = _rideDistanceKm.asStateFlow()
 
+    private val _bumpCount = MutableStateFlow(0)
+    val bumpCount: StateFlow<Int> = _bumpCount.asStateFlow()
+
     private val _routePoints = MutableStateFlow<List<GeoPoint>>(emptyList())
     val routePoints: StateFlow<List<GeoPoint>> = _routePoints.asStateFlow()
 
@@ -55,6 +58,7 @@ object RideStateManager {
     fun resetRide() {
         _rideDurationSeconds.value = 0L
         _rideDistanceKm.value = 0.0
+        _bumpCount.value = 0
         _routePoints.value = emptyList()
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -23,8 +24,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.RideRecord
 import com.pupspc.mapalubak.ui.theme.*
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedVisibility
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ProfileScreen(
@@ -34,6 +40,14 @@ fun ProfileScreen(
     var notificationsEnabled by remember { mutableStateOf(true) }
     var dpwhSharingEnabled by remember { mutableStateOf(true) }
     var userFullName by remember { mutableStateOf("Loading...") }
+    var rideCount by remember { mutableIntStateOf(0) }
+    var sharedLinksCount by remember { mutableIntStateOf(0) }
+    
+    var isRideHistoryExpanded by remember { mutableStateOf(false) }
+    var isSharedLinksExpanded by remember { mutableStateOf(false) }
+    var ridesList by remember { mutableStateOf<List<RideRecord>>(emptyList()) }
+    var sharedLinksList by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    
     val coroutineScope = rememberCoroutineScope()
     val uid = FirebaseAuth.getInstance().currentUser?.uid
 
@@ -47,6 +61,12 @@ fun ProfileScreen(
             } else {
                 userFullName = "Rider"
             }
+            
+            ridesList = FirestoreManager.getUserRides(uid)
+            rideCount = ridesList.size
+            
+            sharedLinksList = FirestoreManager.getSharedLinks(uid)
+            sharedLinksCount = sharedLinksList.size
         } else {
             userFullName = "Guest"
         }
@@ -67,6 +87,7 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -88,12 +109,14 @@ fun ProfileScreen(
                 }
 
                 // Name & Subtitle
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = userFullName,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = InkPrimary
+                        color = InkPrimary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -104,6 +127,8 @@ fun ProfileScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.width(16.dp))
 
             // Edit Profile Button
             Box(
@@ -137,15 +162,39 @@ fun ProfileScreen(
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
                 ProfileMenuRow(
                     title = "Ride History",
-                    subtitle = "48 rides",
-                    onClick = { /* Navigate to Ride History */ }
+                    subtitle = "$rideCount rides",
+                    onClick = { isRideHistoryExpanded = !isRideHistoryExpanded },
+                    isExpanded = isRideHistoryExpanded
                 )
+                AnimatedVisibility(visible = isRideHistoryExpanded) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+                        ridesList.take(3).forEach { ride -> // Show top 3 rides
+                            val dateStr = dateFormat.format(Date(ride.startTime))
+                            val distStr = String.format("%.1f", ride.distanceKm)
+                            Text(text = "• $dateStr - $distStr km", fontSize = 13.sp, color = InkPrimary)
+                        }
+                        if (ridesList.isEmpty()) Text(text = "No rides found.", fontSize = 13.sp, color = TextMuted)
+                    }
+                }
+                
                 HorizontalDivider(color = InsetGray, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                
                 ProfileMenuRow(
                     title = "Manage Shared Links",
-                    subtitle = "2 active",
-                    onClick = { /* Navigate to Shared Links */ }
+                    subtitle = "$sharedLinksCount active",
+                    onClick = { isSharedLinksExpanded = !isSharedLinksExpanded },
+                    isExpanded = isSharedLinksExpanded
                 )
+                AnimatedVisibility(visible = isSharedLinksExpanded) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        sharedLinksList.take(3).forEach { linkMap -> // Show top 3 links
+                            val tokenStr = linkMap["token"] as? String ?: "Unknown Token"
+                            Text(text = "• ...${tokenStr.takeLast(8)}", fontSize = 13.sp, color = InkPrimary, fontFamily = FontFamily.Monospace)
+                        }
+                        if (sharedLinksList.isEmpty()) Text(text = "No active links.", fontSize = 13.sp, color = TextMuted)
+                    }
+                }
             }
         }
 
@@ -235,7 +284,8 @@ fun ProfileScreen(
 fun ProfileMenuRow(
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isExpanded: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -264,7 +314,9 @@ fun ProfileMenuRow(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = "Open",
             tint = TextMuted,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(if (isExpanded) 90f else 0f)
         )
     }
 }

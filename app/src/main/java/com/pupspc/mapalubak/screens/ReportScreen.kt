@@ -402,7 +402,13 @@ fun ActivityLogCard(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(if (isSynced) LimeAccent else TextMuted)
+                                .background(
+                                    when {
+                                        isSynced -> LimeAccent
+                                        syncStatus.equals("Pending", ignoreCase = true) -> WarningAmber
+                                        else -> TextMuted
+                                    }
+                                )
                         )
                         Text(
                             text = syncStatus,
