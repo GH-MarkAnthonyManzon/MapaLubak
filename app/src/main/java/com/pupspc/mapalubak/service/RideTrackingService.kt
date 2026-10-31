@@ -37,8 +37,8 @@ class RideTrackingService : Service() {
             override fun onLocationResult(locationResult: LocationResult) {
                 for (location in locationResult.locations) {
                     // Filter out wildly inaccurate network spikes
-                    // Accept points with an accuracy of 50 meters or better (20m was too strict for initial locks)
-                    if (location.hasAccuracy() && location.accuracy <= 50.0f) {
+                    // Relaxed to 100 meters to ensure we don't drop coordinates while moving fast
+                    if (location.hasAccuracy() && location.accuracy <= 100.0f) {
                         val point = GeoPoint(location.latitude, location.longitude)
                         RideStateManager.addRoutePoint(point)
                     }

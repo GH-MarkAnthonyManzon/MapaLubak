@@ -44,6 +44,7 @@ fun SignUpScreen(
     modifier: Modifier = Modifier
 ) {
     var fullName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -56,6 +57,7 @@ fun SignUpScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val isFormValid = fullName.isNotBlank() &&
+            username.isNotBlank() &&
             email.isNotBlank() &&
             password.isNotBlank() &&
             confirmPassword.isNotBlank() &&
@@ -136,6 +138,37 @@ fun SignUpScreen(
             OutlinedTextField(
                 value = fullName,
                 onValueChange = { fullName = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = InsetGray,
+                    unfocusedContainerColor = InsetGray,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = InkPrimary,
+                    unfocusedTextColor = InkPrimary
+                ),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+            
+            // Username Field
+            Text(
+                text = "USERNAME",
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = TextMuted
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it.filter { char -> !char.isWhitespace() } }, // Prevent spaces
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
@@ -327,36 +360,47 @@ fun SignUpScreen(
                     if (isFormValid) {
                         isLoading = true
                         errorMessage = null
-                        FirebaseAuth.getInstance()
-                            .createUserWithEmailAndPassword(email.trim(), password)
-                            .addOnCompleteListener { task ->
-                                if (task.isSuccessful) {
-                                    val user = task.result?.user
-                                    if (user != null) {
-                                        val userRecord = UserRecord(
-                                            fullName = fullName.trim(),
-                                            email = email.trim(),
-                                            dpwhConsent = isConsentChecked,
-                                            notificationsEnabled = true // Default value
-                                        )
-                                        coroutineScope.launch {
-                                            val success = FirestoreManager.saveUser(user.uid, userRecord)
-                                            isLoading = false
-                                            if (success) {
-                                                onSignUpSuccess()
-                                            } else {
-                                                errorMessage = "Account created but failed to save profile."
+                        
+                        coroutineScope.launch {
+                            val isTaken = FirestoreManager.isUsernameTaken(username)
+                            if (isTaken) {
+                                isLoading = false
+                                errorMessage = "Username is already taken"
+                                return@launch
+                            }
+                            
+                            FirebaseAuth.getInstance()
+                                .createUserWithEmailAndPassword(email.trim(), password)
+                                .addOnCompleteListener { task ->
+                                    if (task.isSuccessful) {
+                                        val user = task.result?.user
+                                        if (user != null) {
+                                            val userRecord = UserRecord(
+                                                fullName = fullName.trim(),
+                                                username = username.lowercase().trim(),
+                                                email = email.trim(),
+                                                dpwhConsent = isConsentChecked,
+                                                notificationsEnabled = true // Default value
+                                            )
+                                            coroutineScope.launch {
+                                                val success = FirestoreManager.saveUser(user.uid, userRecord)
+                                                isLoading = false
+                                                if (success) {
+                                                    onSignUpSuccess()
+                                                } else {
+                                                    errorMessage = "Account created but failed to save profile."
+                                                }
                                             }
+                                        } else {
+                                            isLoading = false
+                                            onSignUpSuccess()
                                         }
                                     } else {
                                         isLoading = false
-                                        onSignUpSuccess()
+                                        errorMessage = task.exception?.localizedMessage ?: "Sign up failed"
                                     }
-                                } else {
-                                    isLoading = false
-                                    errorMessage = task.exception?.localizedMessage ?: "Sign up failed"
                                 }
-                            }
+                        }
                     }
                 },
                 enabled = isFormValid && !isLoading,

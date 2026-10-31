@@ -2,6 +2,7 @@ package com.pupspc.mapalubak.data.model
 
 data class UserRecord(
     val fullName: String = "",
+    val username: String = "",
     val email: String = "",
     val dpwhConsent: Boolean = false,
     val notificationsEnabled: Boolean = false,
@@ -28,6 +29,8 @@ data class DetectionRecord(
     val userId: String = "",
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
+    val endLatitude: Double? = null,
+    val endLongitude: Double? = null,
     val severity: String = "",
     val timestamp: Long = 0L,
     val roadName: String = ""
