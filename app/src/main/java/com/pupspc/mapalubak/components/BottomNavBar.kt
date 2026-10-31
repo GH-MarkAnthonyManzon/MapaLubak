@@ -75,38 +75,52 @@ fun BottomNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NavBarItem(
-                    icon = Icons.Default.Home,
-                    label = "HOME",
-                    selected = currentRoute == Screen.Home.route,
-                    onClick = { navigateToTopLevel(Screen.Home.route) }
-                )
-                NavBarItem(
-                    icon = Icons.Default.Place,
-                    label = "MAP",
-                    selected = currentRoute == Screen.Map.route,
-                    onClick = { navigateToTopLevel(Screen.Map.route) }
-                )
+                // Left Side (Home & Map)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NavBarItem(
+                        icon = Icons.Default.Home,
+                        label = "HOME",
+                        selected = currentRoute == Screen.Home.route,
+                        onClick = { navigateToTopLevel(Screen.Home.route) }
+                    )
+                    NavBarItem(
+                        icon = Icons.Default.Place,
+                        label = "MAP",
+                        selected = currentRoute == Screen.Map.route,
+                        onClick = { navigateToTopLevel(Screen.Map.route) }
+                    )
+                }
 
                 // Middle Gap for the floating circular play button
-                Spacer(modifier = Modifier.width(56.dp))
+                Spacer(modifier = Modifier.width(64.dp))
 
-                NavBarItem(
-                    icon = Icons.Default.Info,
-                    label = "REPORT",
-                    selected = currentRoute == Screen.Report.route,
-                    onClick = { navigateToTopLevel(Screen.Report.route) }
-                )
-                NavBarItem(
-                    icon = Icons.Default.Person,
-                    label = "PROFILE",
-                    selected = currentRoute == Screen.Profile.route,
-                    onClick = { navigateToTopLevel(Screen.Profile.route) }
-                )
+                // Right Side (Report & Profile)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NavBarItem(
+                        icon = Icons.Default.Info,
+                        label = "REPORT",
+                        selected = currentRoute == Screen.Report.route,
+                        onClick = { navigateToTopLevel(Screen.Report.route) }
+                    )
+                    NavBarItem(
+                        icon = Icons.Default.Person,
+                        label = "PROFILE",
+                        selected = currentRoute == Screen.Profile.route,
+                        onClick = { navigateToTopLevel(Screen.Profile.route) }
+                    )
+                }
             }
         }
 

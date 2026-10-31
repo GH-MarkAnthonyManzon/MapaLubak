@@ -100,4 +100,30 @@ object FirestoreManager {
             emptyList()
         }
     }
+
+    suspend fun getSharedLinksCount(userId: String): Int {
+        return try {
+            val snapshot = db.collection("shared_links")
+                .whereEqualTo("userId", userId)
+                .get()
+                .await()
+            snapshot.size()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            0
+        }
+    }
+
+    suspend fun getSharedLinks(userId: String): List<Map<String, Any>> {
+        return try {
+            val snapshot = db.collection("shared_links")
+                .whereEqualTo("userId", userId)
+                .get()
+                .await()
+            snapshot.documents.mapNotNull { it.data }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
+    }
 }
