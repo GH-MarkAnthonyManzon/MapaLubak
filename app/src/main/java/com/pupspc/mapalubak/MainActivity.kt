@@ -10,6 +10,10 @@ import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
 import android.os.Build
 import android.content.Intent
+import android.app.NotificationManager
+import android.app.PendingIntent
+import androidx.core.app.NotificationCompat
+import android.content.Context
 import android.Manifest
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -186,7 +190,27 @@ class MainActivity : ComponentActivity() {
                         // Trigger alert if within 100 meters (0.1 km)
                         if (minDistance <= 0.1) {
                             if (lastAlertedPotholeId != closestPotholeId) {
-                                Toast.makeText(context, "⚠️ HAZARD: Approaching ${closestRoadName?.ifBlank { "Unknown Road" }}!", Toast.LENGTH_LONG).show()
+                                // Trigger System Notification instead of Toast!
+                                val intent = Intent(context, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                }
+                                val pendingIntent = PendingIntent.getActivity(
+                                    context, 0, intent,
+                                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                                )
+
+                                val builder = NotificationCompat.Builder(context, "RideTrackingChannel")
+                                    .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                                    .setContentTitle("⚠️ HAZARD WARNING")
+                                    .setContentText("Approaching ${closestRoadName?.ifBlank { "Unknown Road" }}!")
+                                    .setPriority(NotificationCompat.PRIORITY_HIGH) // Pops down from the top of the screen
+                                    .setVibrate(longArrayOf(0, 500, 200, 500)) // Vibrate aggressively
+                                    .setContentIntent(pendingIntent)
+                                    .setAutoCancel(true)
+
+                                val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
+                                
                                 lastAlertedPotholeId = closestPotholeId
                             }
                         } else if (minDistance > 0.15) {
@@ -262,7 +286,7 @@ class MainActivity : ComponentActivity() {
                             composable(
                                 route = Screen.Map.route,
                                 deepLinks = listOf(
-                                    navDeepLink { uriPattern = "https://mapalubak.app/share/{token}" }
+                                    navDeepLink { uriPattern = "mapalubak://share/{token}" }
                                 )
                             ) { backStackEntry ->
                                 // If the user came from a deep link, the token will be available here!

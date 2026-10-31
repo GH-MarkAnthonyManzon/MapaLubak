@@ -27,6 +27,8 @@ import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.data.model.RideRecord
 import com.pupspc.mapalubak.ui.theme.*
 import kotlinx.coroutines.launch
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,6 +45,10 @@ fun ProfileScreen(
     var rideCount by remember { mutableIntStateOf(0) }
     var sharedLinksCount by remember { mutableIntStateOf(0) }
     
+    var showEditProfileDialog by remember { mutableStateOf(false) }
+    var tempNameInput by remember { mutableStateOf("") }
+    var isSavingName by remember { mutableStateOf(false) }
+    
     var isRideHistoryExpanded by remember { mutableStateOf(false) }
     var isSharedLinksExpanded by remember { mutableStateOf(false) }
     var ridesList by remember { mutableStateOf<List<RideRecord>>(emptyList()) }
@@ -50,6 +56,7 @@ fun ProfileScreen(
     
     val coroutineScope = rememberCoroutineScope()
     val uid = FirebaseAuth.getInstance().currentUser?.uid
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(Unit) {
         if (uid != null) {
@@ -136,7 +143,10 @@ fun ProfileScreen(
                     .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp), spotColor = Color(0xFFD1D1D8))
                     .clip(RoundedCornerShape(20.dp))
                     .background(BaseBackground)
-                    .clickable { /* Edit Profile Action */ }
+                    .clickable {
+                        tempNameInput = userFullName
+                        showEditProfileDialog = true 
+                    }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -147,6 +157,95 @@ fun ProfileScreen(
                     color = InkPrimary
                 )
             }
+        }
+        
+        // --- Edit Profile Dialog ---
+        if (showEditProfileDialog) {
+            AlertDialog(
+                onDismissRequest = { if (!isSavingName) showEditProfileDialog = false },
+                title = {
+                    Text(
+                        text = "Edit Profile",
+                        fontWeight = FontWeight.Bold,
+                        color = InkPrimary
+                    )
+                },
+                text = {
+                    Column {
+                        Text("Update your full name", color = TextMuted, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = tempNameInput,
+                            onValueChange = { tempNameInput = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !isSavingName,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = InsetGray,
+                                unfocusedContainerColor = InsetGray,
+                                focusedBorderColor = LimeAccent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedTextColor = InkPrimary,
+                                unfocusedTextColor = InkPrimary
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        
+                        Spacer(modifier = Modifier.height(24.dp))
+                        
+                        TextButton(
+                            onClick = {
+                                val currentUserEmail = FirebaseAuth.getInstance().currentUser?.email
+                                if (currentUserEmail != null) {
+                                    FirebaseAuth.getInstance().sendPasswordResetEmail(currentUserEmail)
+                                    Toast.makeText(context, "Password reset email sent to $currentUserEmail", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text("Send Password Reset Email", color = InkPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            if (tempNameInput.isNotBlank() && tempNameInput != userFullName) {
+                                isSavingName = true
+                                uid?.let { id ->
+                                    coroutineScope.launch {
+                                        val success = FirestoreManager.updateUserName(id, tempNameInput.trim())
+                                        if (success) {
+                                            userFullName = tempNameInput.trim()
+                                            showEditProfileDialog = false
+                                        }
+                                        isSavingName = false
+                                    }
+                                }
+                            } else {
+                                showEditProfileDialog = false
+                            }
+                        },
+                        enabled = !isSavingName && tempNameInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = LimeAccent, contentColor = InkPrimary)
+                    ) {
+                        if (isSavingName) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = InkPrimary, strokeWidth = 2.dp)
+                        } else {
+                            Text("Save", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showEditProfileDialog = false },
+                        enabled = !isSavingName
+                    ) {
+                        Text("Cancel", color = TextMuted)
+                    }
+                },
+                containerColor = BaseBackground
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
