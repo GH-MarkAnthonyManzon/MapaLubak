@@ -26,7 +26,7 @@ import kotlinx.coroutines.*
 import org.osmdroid.util.GeoPoint
 import java.util.UUID
 
-@SuppressLint("MissingPermission") // Permissions are handled by MainActivity
+@SuppressLint("MissingPermission")
 class RideTrackingService : Service() {
 
     private val CHANNEL_ID = "RideTrackingChannel"
@@ -50,44 +50,63 @@ class RideTrackingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-
-        // 1. Initialize GPS Engine
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(locationResult: LocationResult) {
                 for (location in locationResult.locations) {
                     if (location.hasAccuracy() && location.accuracy <= 100.0f) {
-                        val point = GeoPoint(location.latitude, location.longitude)
-                        RideStateManager.addRoutePoint(point)
+                        RideStateManager.addRoutePoint(GeoPoint(location.latitude, location.longitude))
                     }
                 }
             }
         }
-
-        // 2. Initialize Bluetooth Engine
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         bluetoothAdapter = bluetoothManager.adapter
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        createNotificationChannel()
-        val notification = buildNotification()
-        startForeground(NOTIFICATION_ID, notification)
+        val action = intent?.action
 
-        RideStateManager.setRideActive(true)
-        RideStateManager.resetRide()
+        if (action == "ACTION_START_RIDE" || action == "ACTION_CONNECT_ESP") {
+            createNotificationChannel()
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
 
-        startTimer()
-        startLocationUpdates()
-        startBleScan() // Wake up the Bluetooth scanner
-
+        when (action) {
+            "ACTION_START_RIDE" -> {
+                RideStateManager.setRideActive(true)
+                RideStateManager.resetRide()
+                startTimer()
+                startLocationUpdates()
+            }
+            "ACTION_STOP_RIDE" -> {
+                RideStateManager.setRideActive(false)
+                timerJob?.cancel()
+                fusedLocationClient.removeLocationUpdates(locationCallback)
+                checkToStopService()
+            }
+            "ACTION_CONNECT_ESP" -> {
+                RideStateManager.setSensorActive(true)
+                startBleScan()
+            }
+            "ACTION_DISCONNECT_ESP" -> {
+                RideStateManager.setSensorActive(false)
+                disconnectBle()
+                checkToStopService()
+            }
+        }
         return START_STICKY
     }
 
-    // --- BLE Scanner Logic ---
+    private fun checkToStopService() {
+        if (!RideStateManager.isRideActive.value && !RideStateManager.isSensorActive.value) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
     private fun startBleScan() {
         if (bluetoothAdapter == null || !bluetoothAdapter!!.isEnabled) return
-
         val scanner = bluetoothAdapter!!.bluetoothLeScanner
         if (scanner != null && !isScanning) {
             isScanning = true
@@ -96,42 +115,47 @@ class RideTrackingService : Service() {
         }
     }
 
+    private fun disconnectBle() {
+        if (isScanning) {
+            bluetoothAdapter?.bluetoothLeScanner?.stopScan(scanCallback)
+            isScanning = false
+        }
+        bluetoothGatt?.disconnect()
+        bluetoothGatt?.close()
+        bluetoothGatt = null
+        RideStateManager.setDeviceConnected(false)
+        Log.d("BLE", "BLE Disconnected by user switch.")
+    }
+
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val device = result.device
             if (device.name == ESP32_NAME) {
-                Log.d("BLE", "Found ESP32! Connecting...")
-
-                // Stop scanning to save battery, then connect
                 bluetoothAdapter?.bluetoothLeScanner?.stopScan(this)
                 isScanning = false
-
                 bluetoothGatt = device.connectGatt(this@RideTrackingService, false, gattCallback)
             }
         }
     }
 
-    // --- BLE Connection & Listener Logic ---
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                Log.d("BLE", "Connected to GATT server.")
+                RideStateManager.setDeviceConnected(true)
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                Log.d("BLE", "Disconnected from GATT server. Restarting scan...")
-                startBleScan() // Auto-reconnect if it drops
+                RideStateManager.setDeviceConnected(false)
+                if (RideStateManager.isSensorActive.value) {
+                    startBleScan()
+                }
             }
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
-                val service = gatt.getService(SERVICE_UUID)
-                val characteristic = service?.getCharacteristic(CHAR_UUID)
-
+                val characteristic = gatt.getService(SERVICE_UUID)?.getCharacteristic(CHAR_UUID)
                 if (characteristic != null) {
                     gatt.setCharacteristicNotification(characteristic, true)
-
-                    // BULLETPROOF ANDROID 13+ DESCRIPTOR WRITING
                     val descriptor = characteristic.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
                     if (descriptor != null) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -142,149 +166,84 @@ class RideTrackingService : Service() {
                             @Suppress("DEPRECATION")
                             gatt.writeDescriptor(descriptor)
                         }
-                        Log.d("BLE", "Successfully subscribed to ESP32 notifications!")
-                    } else {
-                        Log.e("BLE", "Failed: CCCD Descriptor not found on ESP32!")
                     }
                 }
             }
         }
 
-        // REQUIRED FOR ANDROID 13+ (API 33+)
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            value: ByteArray
-        ) {
+        override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
             processPotholeHit(value)
         }
 
-        // REQUIRED FOR ANDROID 12 AND BELOW
         @Deprecated("Deprecated in Java")
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
-        ) {
+        override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             characteristic.value?.let { processPotholeHit(it) }
         }
 
-        // Centralized logic to handle the impact
         private fun processPotholeHit(value: ByteArray) {
             val message = String(value, Charsets.UTF_8).trim()
-            Log.d("BLE", "Raw ESP32 Message Received: '$message'")
 
-            // Using contains() bypasses ALL hidden C++ null terminator bugs
-            if (message.contains("POTHOLE_HIT")) {
-                Log.d("BLE", "✅ VALID IMPACT DETECTED! UPDATING UI & FIREBASE!")
+            // Check if the message contains either of our new specific triggers
+            if (message.contains("SEVERE_HIT") || message.contains("MODERATE_HIT")) {
 
-                // 1. Instantly update the UI on the Main Thread
-                CoroutineScope(Dispatchers.Main).launch {
-                    RideStateManager.incrementBumpCount()
-                }
+                // Determine the exact severity based on what the ESP32 sent
+                val hazardSeverity = if (message.contains("SEVERE_HIT")) "Severe" else "Moderate"
 
-                // 2. Grab current GPS and send to Cloud
+                CoroutineScope(Dispatchers.Main).launch { RideStateManager.incrementBumpCount() }
+
                 val currentLocation = RideStateManager.currentLocation.value
                 val uid = FirebaseAuth.getInstance().currentUser?.uid
-
                 if (uid != null) {
-                    // Fallback to 0.0 if testing indoors without a GPS lock
                     val lat = currentLocation?.latitude ?: 0.0
                     val lon = currentLocation?.longitude ?: 0.0
-
                     val record = DetectionRecord(
-                        userId = uid,
-                        latitude = lat,
-                        longitude = lon,
-                        severity = "Severe",
+                        userId = uid, latitude = lat, longitude = lon,
+                        severity = hazardSeverity, // Dynamically applied here
                         timestamp = System.currentTimeMillis(),
                         roadName = if (lat == 0.0) "Indoor Test" else "Unknown"
                     )
-
-                    // Launch in background so it doesn't freeze the listener
-                    serviceScope.launch(Dispatchers.IO) {
-                        val success = FirestoreManager.saveDetectionRecord(record)
-                        if (success) {
-                            Log.d("BLE", "✅ Pothole successfully saved to Firestore at $lat, $lon")
-                        } else {
-                            Log.e("BLE", "❌ Failed to save pothole to Firestore!")
-                        }
-                    }
-                } else {
-                    Log.e("BLE", "❌ Cannot save to Firestore: User is not logged in!")
+                    serviceScope.launch(Dispatchers.IO) { FirestoreManager.saveDetectionRecord(record) }
                 }
             }
         }
     }
 
-    // --- Existing GPS & Service Logic ---
     private fun startLocationUpdates() {
-        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000)
-            .setMinUpdateIntervalMillis(1000)
-            .build()
-
-        fusedLocationClient.requestLocationUpdates(
-            locationRequest,
-            locationCallback,
-            Looper.getMainLooper()
-        )
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).setMinUpdateIntervalMillis(1000).build()
+        fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper())
     }
 
     private fun startTimer() {
         timerJob?.cancel()
         timerJob = serviceScope.launch {
-            while (isActive) {
-                delay(1000)
-                RideStateManager.incrementDuration()
-            }
+            while (isActive) { delay(1000); RideStateManager.incrementDuration() }
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         fusedLocationClient.removeLocationUpdates(locationCallback)
-
-        if (isScanning) {
-            bluetoothAdapter?.bluetoothLeScanner?.stopScan(scanCallback)
-        }
-        bluetoothGatt?.close()
-        bluetoothGatt = null
-
+        disconnectBle()
         timerJob?.cancel()
         serviceJob.cancel()
         RideStateManager.setRideActive(false)
+        RideStateManager.setSensorActive(false)
     }
 
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
-    }
+    override fun onBind(intent: Intent?): IBinder? = null
 
     private fun buildNotification(): Notification {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
+        val intent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP }
+        val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MapaLubak")
-            .setContentText("Tracking ride & scanning for hardware...")
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentIntent(pendingIntent)
-            .setOngoing(true)
-            .build()
+            .setContentTitle("MapaLubak").setContentText("Tracking in background...")
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentIntent(pendingIntent).setOngoing(true).build()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Ride Tracking",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
+            val channel = NotificationChannel(CHANNEL_ID, "Ride Tracking", NotificationManager.IMPORTANCE_LOW)
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
 }

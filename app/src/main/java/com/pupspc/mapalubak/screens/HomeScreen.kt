@@ -1,5 +1,6 @@
 package com.pupspc.mapalubak.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,26 +16,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.data.model.DetectionRecord
 import com.pupspc.mapalubak.state.RideStateManager
+import com.pupspc.mapalubak.service.RideTrackingService
 import com.pupspc.mapalubak.ui.theme.*
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
-    var isSensorActive by remember { mutableStateOf(true) }
+    val context = LocalContext.current
     var userName by remember { mutableStateOf("Rider") }
     var activeProximityAlert by remember { mutableStateOf<DetectionRecord?>(null) }
 
     val durationSeconds by RideStateManager.rideDurationSeconds.collectAsStateWithLifecycle()
     val distanceKm by RideStateManager.rideDistanceKm.collectAsStateWithLifecycle()
     val bumpCount by RideStateManager.bumpCount.collectAsStateWithLifecycle()
+
+    // Live UI states driven by the StateManager
+    val isDeviceConnected by RideStateManager.isDeviceConnected.collectAsStateWithLifecycle()
+    val isSensorActive by RideStateManager.isSensorActive.collectAsStateWithLifecycle()
 
     val formattedDuration = String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)
     val formattedDistance = String.format("%.1f", distanceKm)
@@ -55,7 +63,6 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 userName = userRecord.fullName.split(" ").firstOrNull() ?: "Rider"
             }
         }
-        // Fetch all global detections and feed them all to the proximity engine (not just severe)
         val allPotholes = FirestoreManager.getDetections(null)
         RideStateManager.updateSeverePotholes(allPotholes)
     }
@@ -86,8 +93,11 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatusPill(label = "ESP32 Connected", dotColor = primaryColor, backgroundColor = surfaceColor, textColor = textColor)
-                StatusPill(label = "GPS Ready", dotColor = textColor, backgroundColor = surfaceColor, textColor = textColor)
+                // Top Pill syncs perfectly with physical ESP32 connection
+                StatusPill(
+                    label = if (isDeviceConnected) "ESP32 Connected" else "ESP32 Disconnected",
+                    dotColor = if (isDeviceConnected) LimeAccent else Color.Red
+                )
             }
         }
 
@@ -129,9 +139,18 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         }
                     }
 
+                    // Toggling the switch strictly controls the hardware connection
                     Switch(
                         checked = isSensorActive,
-                        onCheckedChange = { isSensorActive = it },
+                        onCheckedChange = { newState ->
+                            RideStateManager.setSensorActive(newState)
+
+                            val actionStr = if (newState) "ACTION_CONNECT_ESP" else "ACTION_DISCONNECT_ESP"
+                            val intent = Intent(context, RideTrackingService::class.java).apply {
+                                action = actionStr
+                            }
+                            ContextCompat.startForegroundService(context, intent)
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = backgroundColor,
                             checkedTrackColor = primaryColor,
