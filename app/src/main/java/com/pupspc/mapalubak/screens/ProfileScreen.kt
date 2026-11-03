@@ -297,7 +297,7 @@ fun ProfileScreen(
                     .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp), spotColor = shadowColor)
 
                     .clip(RoundedCornerShape(20.dp))
-                    .background(BaseBackground)
+                    .background(surfaceColor)
                     .clickable {
                         tempNameInput = userFullName
                         showEditProfileDialog = true 
@@ -332,12 +332,12 @@ fun ProfileScreen(
                     Text(
                         text = "Edit Profile",
                         fontWeight = FontWeight.Bold,
-                        color = InkPrimary
+                        color = textColor
                     )
                 },
                 text = {
                     Column {
-                        Text("Update your full name", color = TextMuted, fontSize = 14.sp)
+                        Text("Update your full name", color = mutedColor, fontSize = 14.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
                             value = tempNameInput,
@@ -346,12 +346,12 @@ fun ProfileScreen(
                             singleLine = true,
                             enabled = !isSavingName,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = InsetGray,
-                                unfocusedContainerColor = InsetGray,
-                                focusedBorderColor = LimeAccent,
+                                focusedContainerColor = insetColor,
+                                unfocusedContainerColor = insetColor,
+                                focusedBorderColor = primaryColor,
                                 unfocusedBorderColor = Color.Transparent,
-                                focusedTextColor = InkPrimary,
-                                unfocusedTextColor = InkPrimary
+                                focusedTextColor = textColor,
+                                unfocusedTextColor = textColor
                             ),
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -368,7 +368,7 @@ fun ProfileScreen(
                             },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Text("Send Password Reset Email", color = InkPrimary, fontWeight = FontWeight.Bold)
+                            Text("Send Password Reset Email", color = textColor, fontWeight = FontWeight.Bold)
                         }
                     }
                 },
@@ -392,10 +392,10 @@ fun ProfileScreen(
                             }
                         },
                         enabled = !isSavingName && tempNameInput.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = LimeAccent, contentColor = InkPrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = primaryColor, contentColor = MaterialTheme.colorScheme.onPrimary)
                     ) {
                         if (isSavingName) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = InkPrimary, strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                         } else {
                             Text("Save", fontWeight = FontWeight.Bold)
                         }
@@ -406,10 +406,10 @@ fun ProfileScreen(
                         onClick = { showEditProfileDialog = false },
                         enabled = !isSavingName
                     ) {
-                        Text("Cancel", color = TextMuted)
+                        Text("Cancel", color = mutedColor)
                     }
                 },
-                containerColor = BaseBackground
+                containerColor = backgroundColor
             )
         }
 

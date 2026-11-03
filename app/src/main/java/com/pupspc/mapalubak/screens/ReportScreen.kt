@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.data.model.DetectionRecord
@@ -42,6 +43,9 @@ fun ReportScreen(
     var currentWeekText by remember { mutableStateOf("Loading...") }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    
+    val isDark = isSystemInDarkTheme()
+    val shadowColor = if (isDark) Color.Black else Color(0xFFD1D1D8)
 
     LaunchedEffect(Unit) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
@@ -97,7 +101,7 @@ fun ReportScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BaseBackground)
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(top = 24.dp, bottom = 120.dp) // Bottom padding so navbar doesn't cover content
@@ -109,7 +113,7 @@ fun ReportScreen(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
-            color = TextMuted
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -118,7 +122,7 @@ fun ReportScreen(
             text = "This Week's Telemetry",
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = InkPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             lineHeight = 32.sp
         )
 
@@ -132,18 +136,21 @@ fun ReportScreen(
             ReportStatCard(
                 modifier = Modifier.weight(1f),
                 label = "RIDES",
-                value = rides.size.toString()
+                value = rides.size.toString(),
+                shadowColor = shadowColor
             )
             ReportStatCard(
                 modifier = Modifier.weight(1.1f),
                 label = "DISTANCE",
                 value = formattedDistance,
-                unit = "km"
+                unit = "km",
+                shadowColor = shadowColor
             )
             ReportStatCard(
                 modifier = Modifier.weight(1f),
                 label = "DETECTIONS",
-                value = detections.size.toString()
+                value = detections.size.toString(),
+                shadowColor = shadowColor
             )
         }
 
@@ -153,9 +160,9 @@ fun ReportScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = Color(0xFFD1D1D8)),
+                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = shadowColor),
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = BaseBackground)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -168,7 +175,7 @@ fun ReportScreen(
                         text = if (maxDailyDetections > 0) "$maxDailyDetections on $peakDayName" else "No Data",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = InkPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -205,7 +212,7 @@ fun ReportScreen(
                 Text(
                     text = "No rides recorded yet.",
                     fontSize = 14.sp,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     modifier = Modifier.padding(vertical = 20.dp)
                 )
             } else {
@@ -218,6 +225,7 @@ fun ReportScreen(
                         subtitle = "$distStr km · ${ride.bumpCount} bumps",
                         syncStatus = ride.syncStatus,
                         isSynced = ride.syncStatus != "Pending",
+                        shadowColor = shadowColor,
                         onShareClick = {
                             coroutineScope.launch {
                                 // ride.userId acts as the rideId for now until we add a proper ID field to RideRecord
@@ -249,13 +257,14 @@ fun ReportStatCard(
     modifier: Modifier = Modifier,
     label: String,
     value: String,
-    unit: String? = null
+    unit: String? = null,
+    shadowColor: Color
 ) {
     Card(
         modifier = modifier
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(20.dp), spotColor = Color(0xFFD1D1D8)),
+            .shadow(elevation = 4.dp, shape = RoundedCornerShape(20.dp), spotColor = shadowColor),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = BaseBackground)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
     ) {
         Column(
             modifier = Modifier
@@ -269,7 +278,7 @@ fun ReportStatCard(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                color = TextMuted
+                color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -280,14 +289,14 @@ fun ReportStatCard(
                     text = value,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = InkPrimary
+                    color = Color.White
                 )
                 if (unit != null) {
                     Text(
                         text = unit,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextMuted,
+                        color = Color.White.copy(alpha = 0.6f),
                         modifier = Modifier.padding(bottom = 3.dp)
                     )
                 }
@@ -312,7 +321,7 @@ fun TelemetryBar(
                 .width(28.dp)
                 .height(110.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(InsetGray),
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             contentAlignment = Alignment.BottomCenter
         ) {
             // Filled portion of the bar
@@ -321,7 +330,7 @@ fun TelemetryBar(
                     .fillMaxWidth()
                     .fillMaxHeight(heightFraction)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (isActive) LimeAccent else InkPrimary.copy(alpha = 0.75f))
+                    .background(if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
             )
         }
 
@@ -330,7 +339,7 @@ fun TelemetryBar(
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            color = TextMuted
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
         )
     }
 }
@@ -341,14 +350,15 @@ fun ActivityLogCard(
     subtitle: String,
     syncStatus: String,
     isSynced: Boolean,
+    shadowColor: Color,
     onShareClick: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = 3.dp, shape = RoundedCornerShape(20.dp), spotColor = Color(0xFFD1D1D8))
+            .shadow(elevation = 3.dp, shape = RoundedCornerShape(20.dp), spotColor = shadowColor)
             .clip(RoundedCornerShape(20.dp))
-            .background(BaseBackground)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(16.dp)
     ) {
         Row(
@@ -361,14 +371,14 @@ fun ActivityLogCard(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = InkPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
             }
 
@@ -379,7 +389,7 @@ fun ActivityLogCard(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "Share Ride",
-                        tint = TextMuted,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         modifier = Modifier
                             .size(20.dp)
                             .clickable { onShareClick() }
@@ -390,7 +400,7 @@ fun ActivityLogCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(InkPrimary)
+                        .background(MaterialTheme.colorScheme.onSurface)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -404,9 +414,9 @@ fun ActivityLogCard(
                                 .clip(CircleShape)
                                 .background(
                                     when {
-                                        isSynced -> LimeAccent
+                                        isSynced -> MaterialTheme.colorScheme.primary
                                         syncStatus.equals("Pending", ignoreCase = true) -> WarningAmber
-                                        else -> TextMuted
+                                        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
                                     }
                                 )
                         )
@@ -415,7 +425,7 @@ fun ActivityLogCard(
                             fontSize = 10.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.surface
                         )
                     }
                 }
@@ -435,7 +445,7 @@ fun SectionLabel(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp,
-        color = TextMuted,
+        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
         modifier = modifier
     )
 }
