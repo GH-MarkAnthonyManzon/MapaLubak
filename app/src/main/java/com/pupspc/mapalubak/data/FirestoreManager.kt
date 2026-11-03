@@ -179,4 +179,16 @@ object FirestoreManager {
             emptyList()
         }
     }
+
+    suspend fun saveDetectionRecord(record: DetectionRecord): Boolean {
+        return try {
+            db.collection("detections").add(record).await()
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+
 }
