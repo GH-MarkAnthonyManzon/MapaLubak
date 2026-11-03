@@ -25,16 +25,13 @@ import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.data.model.DetectionRecord
 import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {
     var isSensorActive by remember { mutableStateOf(true) }
     var userName by remember { mutableStateOf("Rider") }
     var activeProximityAlert by remember { mutableStateOf<DetectionRecord?>(null) }
-    
+
     val durationSeconds by RideStateManager.rideDurationSeconds.collectAsStateWithLifecycle()
     val distanceKm by RideStateManager.rideDistanceKm.collectAsStateWithLifecycle()
     val bumpCount by RideStateManager.bumpCount.collectAsStateWithLifecycle()
@@ -42,12 +39,19 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     val formattedDuration = String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60)
     val formattedDistance = String.format("%.1f", distanceKm)
 
+    // Dynamic colors from MaterialTheme for seamless Dark/Light mode switching
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val textColor = MaterialTheme.colorScheme.onBackground
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val insetColor = MaterialTheme.colorScheme.surfaceVariant
+
     LaunchedEffect(Unit) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid != null) {
             val userRecord = FirestoreManager.getUser(uid)
             if (userRecord != null && userRecord.fullName.isNotBlank()) {
-                // Get the first name
                 userName = userRecord.fullName.split(" ").firstOrNull() ?: "Rider"
             }
         }
@@ -59,7 +63,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BaseBackground)
+            .background(backgroundColor)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(top = 24.dp, bottom = 120.dp)
@@ -74,7 +78,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 text = "Ride safe,\n${userName}.",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = InkPrimary,
+                color = textColor,
                 lineHeight = 32.sp
             )
 
@@ -82,8 +86,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatusPill(label = "ESP32 Connected", dotColor = LimeAccent)
-                StatusPill(label = "GPS Ready", dotColor = InkPrimary)
+                StatusPill(label = "ESP32 Connected", dotColor = primaryColor, backgroundColor = surfaceColor, textColor = textColor)
+                StatusPill(label = "GPS Ready", dotColor = textColor, backgroundColor = surfaceColor, textColor = textColor)
             }
         }
 
@@ -93,9 +97,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = Color(0xFFD1D1D8)),
+                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = if (backgroundColor == Color(0xFF121212)) Color.Black else Color(0xFFD1D1D8)),
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = BaseBackground)
+            colors = CardDefaults.cardColors(containerColor = surfaceColor)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -104,14 +108,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        SectionLabel(text = "SENSOR NODE STATUS")
+                        SectionLabel(text = "SENSOR NODE STATUS", color = mutedColor)
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = if (isSensorActive) "ACTIVE" else "PAUSED",
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = InkPrimary
+                                color = textColor
                             )
                             if (isSensorActive) {
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -119,7 +123,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(LimeAccent)
+                                        .background(primaryColor)
                                 )
                             }
                         }
@@ -129,10 +133,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                         checked = isSensorActive,
                         onCheckedChange = { isSensorActive = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = BaseBackground,
-                            checkedTrackColor = LimeAccent,
+                            checkedThumbColor = backgroundColor,
+                            checkedTrackColor = primaryColor,
                             uncheckedThumbColor = Color.Gray,
-                            uncheckedTrackColor = InsetGray
+                            uncheckedTrackColor = insetColor
                         )
                     )
                 }
@@ -143,14 +147,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(InsetGray)
+                        .background(insetColor)
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     Text(
                         text = if (isSensorActive) "Sampling accelerometer @ 100 Hz" else "Sampling halted · tap to resume",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = InkPrimary.copy(alpha = 0.75f)
+                        color = textColor.copy(alpha = 0.75f)
                     )
                 }
             }
@@ -159,7 +163,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(24.dp))
 
         // Current Ride 3-Card Grid
-        SectionLabel(text = "CURRENT RIDE")
+        SectionLabel(text = "CURRENT RIDE", color = mutedColor)
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(
@@ -171,21 +175,33 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 label = "DURATION",
                 value = formattedDuration,
                 unit = "min",
-                isDark = false
+                isDark = false,
+                surfaceColor = surfaceColor,
+                textColor = textColor,
+                mutedColor = mutedColor,
+                primaryColor = primaryColor
             )
             StatCard(
                 modifier = Modifier.weight(1f),
                 label = "DISTANCE",
                 value = formattedDistance,
                 unit = "km",
-                isDark = false
+                isDark = false,
+                surfaceColor = surfaceColor,
+                textColor = textColor,
+                mutedColor = mutedColor,
+                primaryColor = primaryColor
             )
             StatCard(
                 modifier = Modifier.weight(1f),
                 label = "ABNORMAL",
                 value = bumpCount.toString(),
                 unit = "Bumps",
-                isDark = true
+                isDark = true,
+                surfaceColor = surfaceColor,
+                textColor = textColor,
+                mutedColor = mutedColor,
+                primaryColor = primaryColor
             )
         }
 
@@ -197,7 +213,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(InsetGray)
+                    .background(insetColor)
                     .padding(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -217,7 +233,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             text = "${activeProximityAlert?.severity?.uppercase() ?: "UNKNOWN"} HAZARD: ${activeProximityAlert?.roadName?.ifBlank { "Unknown Road" }}",
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = InkPrimary,
+                            color = textColor,
                             lineHeight = 18.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -225,7 +241,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                             text = "Approaching within 100m",
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = TextMuted
+                            color = mutedColor
                         )
                     }
                 }
@@ -235,10 +251,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StatusPill(label: String, dotColor: Color) {
+private fun StatusPill(label: String, dotColor: Color, backgroundColor: Color, textColor: Color) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = BaseBackground,
+        color = backgroundColor,
         shadowElevation = 2.dp
     ) {
         Row(
@@ -256,7 +272,7 @@ private fun StatusPill(label: String, dotColor: Color) {
                 text = label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = InkPrimary
+                color = textColor
             )
         }
     }
@@ -268,53 +284,63 @@ private fun StatCard(
     label: String,
     value: String,
     unit: String,
-    isDark: Boolean
+    isDark: Boolean,
+    surfaceColor: Color,
+    textColor: Color,
+    mutedColor: Color,
+    primaryColor: Color
 ) {
+    // ---> PUT IT RIGHT HERE:
+    val cardBg = if (isDark) Color(0xFF1E1E1E) else surfaceColor
+
+    // Adjust contentColor too so text inside the card stays legible against the dark gray background:
+    val contentColor = if (isDark) primaryColor else textColor
+    val labelColor = if (isDark) primaryColor else mutedColor
+
     Card(
         modifier = modifier.shadow(
             elevation = if (isDark) 4.dp else 2.dp,
             shape = RoundedCornerShape(20.dp),
-            spotColor = Color(0xFFD1D1D8)
+            spotColor = Color.DarkGray
         ),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDark) InkPrimary else BaseBackground
-        )
+        colors = CardDefaults.cardColors(containerColor = cardBg)
     ) {
+
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = label,
                 fontSize = 9.5.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) LimeAccent else TextMuted
+                color = labelColor
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = value,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isDark) BaseBackground else InkPrimary
+                color = contentColor
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = unit,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isDark) BaseBackground.copy(alpha = 0.6f) else TextMuted
+                color = contentColor.copy(alpha = 0.6f)
             )
         }
     }
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun SectionLabel(text: String, color: Color) {
     Text(
         text = text,
         fontSize = 10.5.sp,
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.2.sp,
-        color = TextMuted
+        color = color
     )
 }

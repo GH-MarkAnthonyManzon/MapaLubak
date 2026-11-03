@@ -56,13 +56,17 @@ import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.navigation.Screen
 import com.pupspc.mapalubak.ui.theme.BaseBackground
 import com.pupspc.mapalubak.ui.theme.MapaLubakTheme
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MapaLubakTheme {
+            // State for manual dark mode toggle
+            var isDarkMode by remember { mutableStateOf(false) }
+
+            MapaLubakTheme(darkTheme = isDarkMode) {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
@@ -229,8 +233,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val scaffoldBackground = if (isDarkMode) Color(0xFF121212) else BaseBackground
+
                 Scaffold(
-                    containerColor = BaseBackground,
+                    containerColor = scaffoldBackground, // <-- Use the conditional state variable here!
                     bottomBar = {
                         val isAuthScreen = currentRoute == Screen.Login.route || currentRoute == Screen.SignUp.route
                         if (!isAuthScreen && currentRoute != null) {
@@ -268,6 +274,17 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             startDestination = Screen.Login.route
                         ) {
+                            composable(Screen.Profile.route) {
+                                ProfileScreen(
+                                    isDarkMode = isDarkMode,
+                                    onThemeChanged = { enabled -> isDarkMode = enabled },
+                                    onLogoutClick = {
+                                        navController.navigate(Screen.Login.route) {
+                                            popUpTo(Screen.Home.route) { inclusive = true }
+                                        }
+                                    }
+                                )
+                            }
                             composable(Screen.Login.route) {
                                 LoginScreen(
                                     onLoginClick = {
@@ -312,6 +329,8 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(Screen.Profile.route) {
                                 ProfileScreen(
+                                    isDarkMode = isDarkMode,
+                                    onThemeChanged = { enabled -> isDarkMode = enabled },
                                     onLogoutClick = {
                                         navController.navigate(Screen.Login.route) {
                                             popUpTo(Screen.Home.route) { inclusive = true }
