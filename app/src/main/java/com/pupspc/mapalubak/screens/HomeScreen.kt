@@ -175,7 +175,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 label = "DURATION",
                 value = formattedDuration,
                 unit = "min",
-                isDark = false,
+                isDark = true,
                 surfaceColor = surfaceColor,
                 textColor = textColor,
                 mutedColor = mutedColor,
@@ -186,7 +186,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 label = "DISTANCE",
                 value = formattedDistance,
                 unit = "km",
-                isDark = false,
+                isDark = true,
                 surfaceColor = surfaceColor,
                 textColor = textColor,
                 mutedColor = mutedColor,
@@ -294,14 +294,15 @@ private fun StatCard(
     val cardBg = if (isDark) Color(0xFF1E1E1E) else surfaceColor
 
     // Adjust contentColor too so text inside the card stays legible against the dark gray background:
-    val contentColor = if (isDark) primaryColor else textColor
+    val contentColor = if (isDark) Color.White else textColor
     val labelColor = if (isDark) primaryColor else mutedColor
+    val shadowColor = if (isDark) Color.Black else Color(0xFFB0B0C0)
 
     Card(
         modifier = modifier.shadow(
-            elevation = if (isDark) 4.dp else 2.dp,
+            elevation = 6.dp,
             shape = RoundedCornerShape(20.dp),
-            spotColor = Color.DarkGray
+            spotColor = shadowColor
         ),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg)
