@@ -24,9 +24,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
-import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.data.model.DetectionRecord
@@ -39,8 +36,12 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
-import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.Marker
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import androidx.core.content.ContextCompat
 import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
 
@@ -143,28 +144,44 @@ fun MapScreen(
         }
     }
     
-    // Decoupled Coroutine for Drawing Detection Markers
+    // Decoupled Coroutine for Drawing Detections (Pin + Aura)
     LaunchedEffect(detections, mapViewRef) {
         val map = mapViewRef ?: return@LaunchedEffect
         
-        // Remove existing hazard markers
-        map.overlays.removeAll { it is Marker }
+        // Remove existing hazard overlays (but keep the active ride route line!)
+        val existingHazards = map.overlays.filter { 
+            (it is Polygon) || (it is Marker && it.title?.startsWith("Road:") == true) 
+        }
+        map.overlays.removeAll(existingHazards)
         
-        // Add new markers
         for (detection in detections) {
-            val marker = Marker(map)
-            marker.position = GeoPoint(detection.latitude, detection.longitude)
-            marker.title = "Road: ${detection.roadName.ifBlank { "Unknown" }}"
-            marker.snippet = "Severity: ${detection.severity}\nTime: ${java.util.Date(detection.timestamp)}"
+            val center = GeoPoint(detection.latitude, detection.longitude)
             
-            // Set Color based on severity
-            val drawable = ContextCompat.getDrawable(context, org.osmdroid.library.R.drawable.marker_default)?.mutate()
+            // 1. Create the Soft Heat Aura (Polygon)
+            val aura = Polygon(map)
+            aura.points = Polygon.pointsAsCircle(center, 15.0) // 15m radius covers a standard street
+            
+            // Set Color based on severity (No stroke border, just a soft fill)
             val color = when (detection.severity.lowercase()) {
                 "minor" -> android.graphics.Color.GREEN
                 "moderate" -> android.graphics.Color.YELLOW
                 "severe" -> android.graphics.Color.RED
                 else -> android.graphics.Color.GRAY
             }
+            
+            // 150/255 alpha for a visible but transparent aura
+            aura.fillPaint.color = android.graphics.Color.argb(150, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
+            aura.outlinePaint.color = android.graphics.Color.TRANSPARENT 
+            map.overlays.add(aura)
+
+            // 2. Create the Map Pin (Marker) on top
+            val marker = Marker(map)
+            marker.position = center
+            marker.title = "Road: ${detection.roadName.ifBlank { "Unknown" }}"
+            marker.snippet = "Severity: ${detection.severity.uppercase()}\nTime: ${java.util.Date(detection.timestamp)}"
+            
+            // Tint the pin to match the severity
+            val drawable = ContextCompat.getDrawable(context, org.osmdroid.library.R.drawable.marker_default)?.mutate()
             drawable?.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY)
             marker.icon = drawable
             
@@ -215,8 +232,8 @@ fun MapScreen(
                     // Custom Overlay to filter out wild 300m Wi-Fi jumps from the UI and feed proximity engine
                     val locationOverlay = object : MyLocationNewOverlay(provider, this) {
                         override fun setLocation(location: Location?) {
-                            // Only move the blue dot and camera if accuracy is 50 meters or better
-                            if (location != null && location.hasAccuracy() && location.accuracy <= 50.0f) {
+                            // Relaxed to 100 meters to prevent dropping points while cruising on a motorcycle
+                            if (location != null && location.hasAccuracy() && location.accuracy <= 100.0f) {
                                 super.setLocation(location)
                                 // Feed the global state so proximity alerts work even when a ride isn't active!
                                 RideStateManager.addRoutePoint(GeoPoint(location.latitude, location.longitude))

@@ -24,7 +24,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
+import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
@@ -37,6 +39,11 @@ fun LoginScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var resetEmailInput by remember { mutableStateOf("") }
+    
+    val coroutineScope = rememberCoroutineScope()
     
     val isFormValid = username.isNotBlank() && password.isNotBlank()
 
@@ -160,7 +167,7 @@ fun LoginScreen(
                 color = TextMuted,
                 modifier = Modifier
                     .align(Alignment.End)
-                    .clickable { /* Prototype only */ }
+                    .clickable { showForgotPasswordDialog = true }
             )
         }
 
@@ -183,16 +190,33 @@ fun LoginScreen(
                     if (isFormValid) {
                         isLoading = true
                         errorMessage = null
-                        FirebaseAuth.getInstance()
-                            .signInWithEmailAndPassword(username.trim(), password)
-                            .addOnCompleteListener { task ->
-                                isLoading = false
-                                if (task.isSuccessful) {
-                                    onLoginClick()
+                        
+                        coroutineScope.launch {
+                            var emailToUse = username.trim()
+                            
+                            // If it doesn't contain an @, assume it's a username and fetch the mapped email
+                            if (!emailToUse.contains("@")) {
+                                val fetchedEmail = FirestoreManager.getEmailForUsername(emailToUse)
+                                if (fetchedEmail != null && fetchedEmail.isNotBlank()) {
+                                    emailToUse = fetchedEmail
                                 } else {
-                                    errorMessage = task.exception?.localizedMessage ?: "Login failed"
+                                    isLoading = false
+                                    errorMessage = "Username '$emailToUse' not found in database."
+                                    return@launch
                                 }
                             }
+                            
+                            FirebaseAuth.getInstance()
+                                .signInWithEmailAndPassword(emailToUse, password)
+                                .addOnCompleteListener { task ->
+                                    isLoading = false
+                                    if (task.isSuccessful) {
+                                        onLoginClick()
+                                    } else {
+                                        errorMessage = task.exception?.localizedMessage ?: "Login failed"
+                                    }
+                                }
+                        }
                     }
                 },
                 enabled = isFormValid && !isLoading,
@@ -242,5 +266,60 @@ fun LoginScreen(
                 )
             }
         }
+    }
+    
+    // --- Forgot Password Dialog ---
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showForgotPasswordDialog = false },
+            title = {
+                Text(
+                    text = "Reset Password",
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary
+                )
+            },
+            text = {
+                Column {
+                    Text("Enter your email address to receive a password reset link.", color = TextMuted, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = resetEmailInput,
+                        onValueChange = { resetEmailInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = InsetGray,
+                            unfocusedContainerColor = InsetGray,
+                            focusedBorderColor = LimeAccent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = InkPrimary,
+                            unfocusedTextColor = InkPrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (resetEmailInput.isNotBlank()) {
+                            FirebaseAuth.getInstance().sendPasswordResetEmail(resetEmailInput.trim())
+                            showForgotPasswordDialog = false
+                            errorMessage = "Password reset email sent (if account exists)"
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LimeAccent, contentColor = InkPrimary)
+                ) {
+                    Text("Send Email", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showForgotPasswordDialog = false }) {
+                    Text("Cancel", color = TextMuted)
+                }
+            },
+            containerColor = BaseBackground
+        )
     }
 }

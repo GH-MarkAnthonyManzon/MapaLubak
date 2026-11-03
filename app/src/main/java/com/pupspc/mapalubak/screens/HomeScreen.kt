@@ -55,8 +55,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 userName = userRecord.fullName.split(" ").firstOrNull() ?: "Rider"
             }
         }
-        val severeList = FirestoreManager.getDetections(null).filter { it.severity.lowercase() == "severe" }
-        RideStateManager.updateSeverePotholes(severeList)
+        // Fetch all global detections and feed them all to the proximity engine (not just severe)
+        val allPotholes = FirestoreManager.getDetections(null)
+        RideStateManager.updateSeverePotholes(allPotholes)
     }
 
     Column(
@@ -219,13 +220,17 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = "Alert",
-                        tint = WarningAmber,
+                        tint = when (activeProximityAlert?.severity?.lowercase()) {
+                            "severe" -> Color.Red
+                            "moderate" -> Color.Yellow
+                            else -> LimeAccent
+                        },
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "SEVERE HAZARD: ${activeProximityAlert?.roadName?.ifBlank { "Unknown Road" }}",
+                            text = "${activeProximityAlert?.severity?.uppercase() ?: "UNKNOWN"} HAZARD: ${activeProximityAlert?.roadName?.ifBlank { "Unknown Road" }}",
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = textColor,

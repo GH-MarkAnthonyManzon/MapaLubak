@@ -1,61 +1,63 @@
 package com.pupspc.mapalubak
 
-import android.content.IntentSender
-import android.widget.Toast
-import androidx.activity.result.IntentSenderRequest
-import com.google.android.gms.common.api.ResolvableApiException
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.LocationSettingsRequest
-import com.google.android.gms.location.Priority
-import android.os.Build
-import android.content.Intent
 import android.Manifest
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import com.google.firebase.auth.FirebaseAuth
-import com.pupspc.mapalubak.data.FirestoreManager
-import com.pupspc.mapalubak.data.model.RideRecord
-import com.pupspc.mapalubak.data.model.RoutePoint
-import com.pupspc.mapalubak.state.RideStateManager
-import com.pupspc.mapalubak.service.RideTrackingService
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.LaunchedEffect
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
+import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.components.BottomNavBar
+import com.pupspc.mapalubak.data.FirestoreManager
+import com.pupspc.mapalubak.data.model.RideRecord
+import com.pupspc.mapalubak.data.model.RoutePoint
 import com.pupspc.mapalubak.screens.HomeScreen
 import com.pupspc.mapalubak.screens.LoginScreen
 import com.pupspc.mapalubak.screens.MapScreen
 import com.pupspc.mapalubak.screens.ProfileScreen
 import com.pupspc.mapalubak.screens.ReportScreen
 import com.pupspc.mapalubak.screens.SignUpScreen
+import com.pupspc.mapalubak.service.RideTrackingService
+import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.navigation.Screen
 import com.pupspc.mapalubak.ui.theme.BaseBackground
 import com.pupspc.mapalubak.ui.theme.MapaLubakTheme
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-                
+
                 val isRideActive by RideStateManager.isRideActive.collectAsStateWithLifecycle()
                 val currentLocation by RideStateManager.currentLocation.collectAsStateWithLifecycle()
                 val severePotholes by RideStateManager.severePotholes.collectAsStateWithLifecycle()
@@ -76,24 +78,20 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 var hasLocationPermission by remember {
                     mutableStateOf(
-                        ContextCompat.checkSelfPermission(
+                        (ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.ACCESS_FINE_LOCATION
                         ) == PackageManager.PERMISSION_GRANTED ||
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        ) == PackageManager.PERMISSION_GRANTED
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED) &&
+                                (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
                     )
                 }
 
-                val locationPermissionLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.RequestMultiplePermissions()
-                ) { permissions ->
-                    hasLocationPermission = permissions.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false) ||
-                                            permissions.getOrDefault(Manifest.permission.ACCESS_COARSE_LOCATION, false)
-                }
-
+                // 1. Declare settingResultRequest first
                 val settingResultRequest = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.StartIntentSenderForResult()
                 ) { activityResult ->
@@ -106,6 +104,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // 2. Declare checkLocationSettings second
                 val checkLocationSettings = {
                     val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000).build()
                     val builder = LocationSettingsRequest.Builder().addLocationRequest(locationRequest)
@@ -116,8 +115,7 @@ class MainActivity : ComponentActivity() {
                         val serviceIntent = Intent(context, RideTrackingService::class.java)
                         if (isRideActive) {
                             context.stopService(serviceIntent)
-                            
-                            // Post-Ride Auto-Save Logic
+
                             val uid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
                             val distance = RideStateManager.rideDistanceKm.value
                             val durationSec = RideStateManager.rideDurationSeconds.value
@@ -130,7 +128,7 @@ class MainActivity : ComponentActivity() {
                                     endTime = System.currentTimeMillis(),
                                     distanceKm = distance,
                                     durationMin = durationSec / 60,
-                                    bumpCount = 0, // Mocked for now until IoT integration
+                                    bumpCount = RideStateManager.bumpCount.value,
                                     routePoints = points,
                                     syncStatus = "Pending"
                                 )
@@ -164,6 +162,25 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // 3. Declare locationPermissionLauncher third so it can safely reference checkLocationSettings
+                val locationPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestMultiplePermissions()
+                ) { permissions ->
+                    val hasLoc = permissions.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false) ||
+                            permissions.getOrDefault(Manifest.permission.ACCESS_COARSE_LOCATION, false)
+
+                    val hasBt = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                            permissions.getOrDefault(Manifest.permission.BLUETOOTH_SCAN, false)
+
+                    hasLocationPermission = hasLoc && hasBt
+
+                    if (hasLocationPermission) {
+                        checkLocationSettings()
+                    } else {
+                        Toast.makeText(context, "Permissions required to track ride.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
                 // Global Proximity Alert Engine
                 var lastAlertedPotholeId by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(currentLocation) {
@@ -181,20 +198,36 @@ class MainActivity : ComponentActivity() {
 
                             if (distanceKm < minDistance) {
                                 minDistance = distanceKm
-                                // Using the timestamp/roadname combo as a unique ID for the debounce
                                 closestPotholeId = "${pothole.timestamp}_${pothole.latitude}"
                                 closestRoadName = pothole.roadName
                             }
                         }
 
-                        // Trigger alert if within 100 meters (0.1 km)
                         if (minDistance <= 0.1) {
                             if (lastAlertedPotholeId != closestPotholeId) {
-                                Toast.makeText(context, "⚠️ HAZARD: Approaching ${closestRoadName?.ifBlank { "Unknown Road" }}!", Toast.LENGTH_LONG).show()
+                                val intent = Intent(context, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                }
+                                val pendingIntent = PendingIntent.getActivity(
+                                    context, 0, intent,
+                                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                                )
+
+                                val builder = NotificationCompat.Builder(context, "RideTrackingChannel")
+                                    .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                                    .setContentTitle("⚠️ HAZARD WARNING")
+                                    .setContentText("Approaching ${closestRoadName?.ifBlank { "Unknown Road" }}!")
+                                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                                    .setVibrate(longArrayOf(0, 500, 200, 500))
+                                    .setContentIntent(pendingIntent)
+                                    .setAutoCancel(true)
+
+                                val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
+
                                 lastAlertedPotholeId = closestPotholeId
                             }
                         } else if (minDistance > 0.15) {
-                            // Reset the debounce if they drive away (more than 150m away)
                             lastAlertedPotholeId = null
                         }
                     }
@@ -218,6 +251,10 @@ class MainActivity : ComponentActivity() {
                                         )
                                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                             permissionsToRequest.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            permissionsToRequest.add(android.Manifest.permission.BLUETOOTH_SCAN)
+                                            permissionsToRequest.add(android.Manifest.permission.BLUETOOTH_CONNECT)
                                         }
                                         locationPermissionLauncher.launch(permissionsToRequest.toTypedArray())
                                     } else {
@@ -279,12 +316,9 @@ class MainActivity : ComponentActivity() {
                             composable(
                                 route = Screen.Map.route,
                                 deepLinks = listOf(
-                                    navDeepLink { uriPattern = "https://mapalubak.app/share/{token}" }
+                                    navDeepLink { uriPattern = "mapalubak://share/{token}" }
                                 )
-                            ) { backStackEntry ->
-                                // If the user came from a deep link, the token will be available here!
-                                // val sharedToken = backStackEntry.arguments?.getString("token")
-                                
+                            ) {
                                 MapScreen(
                                     hasLocationPermission = hasLocationPermission,
                                     isRideActive = isRideActive

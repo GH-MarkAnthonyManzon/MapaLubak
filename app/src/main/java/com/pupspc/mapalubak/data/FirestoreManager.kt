@@ -30,6 +30,49 @@ object FirestoreManager {
         }
     }
 
+    suspend fun getEmailForUsername(username: String): String? {
+        return try {
+            // First try lowercase (standard)
+            var snapshot = db.collection("users")
+                .whereEqualTo("username", username.lowercase())
+                .limit(1)
+                .get()
+                .await()
+                
+            // Fallback: Try exact match if lowercase fails
+            if (snapshot.isEmpty) {
+                 snapshot = db.collection("users")
+                    .whereEqualTo("username", username)
+                    .limit(1)
+                    .get()
+                    .await()
+            }
+            
+            if (!snapshot.isEmpty) {
+                snapshot.documents[0].getString("email")
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    suspend fun isUsernameTaken(username: String): Boolean {
+        return try {
+            val snapshot = db.collection("users")
+                .whereEqualTo("username", username.lowercase())
+                .limit(1)
+                .get()
+                .await()
+            !snapshot.isEmpty
+        } catch (e: Exception) {
+            e.printStackTrace()
+            true // Fail safe: assume taken if error occurs
+        }
+    }
+
     suspend fun updateUserPreferences(uid: String, notificationsEnabled: Boolean, dpwhConsent: Boolean): Boolean {
         return try {
             val updates = mapOf(
@@ -37,6 +80,16 @@ object FirestoreManager {
                 "dpwhConsent" to dpwhConsent
             )
             db.collection("users").document(uid).update(updates).await()
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    suspend fun updateUserName(uid: String, newName: String): Boolean {
+        return try {
+            db.collection("users").document(uid).update("fullName", newName).await()
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -79,7 +132,7 @@ object FirestoreManager {
                 "createdAt" to System.currentTimeMillis()
             )
             db.collection("shared_links").document(token).set(shareData).await()
-            "https://mapalubak.app/share/$token"
+            "intent://share/$token#Intent;scheme=mapalubak;package=com.pupspc.mapalubak;end"
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -126,4 +179,16 @@ object FirestoreManager {
             emptyList()
         }
     }
+
+    suspend fun saveDetectionRecord(record: DetectionRecord): Boolean {
+        return try {
+            db.collection("detections").add(record).await()
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+
 }
