@@ -24,6 +24,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.ui.theme.*
 import kotlinx.coroutines.launch
@@ -39,11 +41,35 @@ fun LoginScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var rememberMe by remember { mutableStateOf(false) }
     
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
     var resetEmailInput by remember { mutableStateOf("") }
     
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("mapalubak_prefs", Context.MODE_PRIVATE)
+    
     val coroutineScope = rememberCoroutineScope()
+    
+    LaunchedEffect(Unit) {
+        val rememberMeEnabled = prefs.getBoolean("remember_me", false)
+        val loginTime = prefs.getLong("login_time", 0L)
+        
+        if (FirebaseAuth.getInstance().currentUser != null) {
+            if (rememberMeEnabled) {
+                // Check if session is within 3 days (3 * 24 * 60 * 60 * 1000 ms)
+                if (System.currentTimeMillis() - loginTime < 259200000L) {
+                    onLoginClick()
+                } else {
+                    // Session expired
+                    FirebaseAuth.getInstance().signOut()
+                }
+            } else {
+                // Did not check 'remember me', so do not persist session across app restarts
+                FirebaseAuth.getInstance().signOut()
+            }
+        }
+    }
     
     val isFormValid = username.isNotBlank() && password.isNotBlank()
 
@@ -157,18 +183,48 @@ fun LoginScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Forgot Password Link
-            Text(
-                text = "Forgot password?",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextMuted,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .clickable { showForgotPasswordDialog = true }
-            )
+            // Remember Me & Forgot Password Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clickable { rememberMe = !rememberMe }
+                        .padding(end = 8.dp, top = 8.dp, bottom = 8.dp)
+                ) {
+                    Checkbox(
+                        checked = rememberMe,
+                        onCheckedChange = { rememberMe = it },
+                        modifier = Modifier.size(20.dp),
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = LimeAccent,
+                            uncheckedColor = TextMuted,
+                            checkmarkColor = InkPrimary
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Remember me",
+                        fontSize = 13.sp,
+                        color = TextMuted
+                    )
+                }
+
+                Text(
+                    text = "Forgot password?",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextMuted,
+                    modifier = Modifier
+                        .clickable { showForgotPasswordDialog = true }
+                        .padding(vertical = 8.dp)
+                )
+            }
         }
 
         // Bottom Content: Log In Button & Registration Link
@@ -211,6 +267,10 @@ fun LoginScreen(
                                 .addOnCompleteListener { task ->
                                     isLoading = false
                                     if (task.isSuccessful) {
+                                        prefs.edit()
+                                            .putBoolean("remember_me", rememberMe)
+                                            .putLong("login_time", System.currentTimeMillis())
+                                            .apply()
                                         onLoginClick()
                                     } else {
                                         errorMessage = task.exception?.localizedMessage ?: "Login failed"

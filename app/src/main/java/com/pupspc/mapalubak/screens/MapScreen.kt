@@ -44,6 +44,8 @@ import android.graphics.PorterDuffColorFilter
 import androidx.core.content.ContextCompat
 import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
+import com.pupspc.mapalubak.R
+import androidx.core.graphics.drawable.toBitmap
 
 object MapStateManager {
     var lastKnownCenter: GeoPoint? = null
@@ -82,7 +84,7 @@ fun MapScreen(
         RideStateManager.routePoints.collect { points ->
             val polyline = map.overlays.filterIsInstance<Polyline>().firstOrNull() ?: Polyline().apply {
                 outlinePaint.color = android.graphics.Color.GREEN
-                outlinePaint.strokeWidth = 10f
+                outlinePaint.strokeWidth = 36f
                 map.overlays.add(this)
             }
             if (polyline.actualPoints.size != points.size) {
@@ -134,7 +136,7 @@ fun MapScreen(
         RideStateManager.routePoints.collect { points ->
             val polyline = map.overlays.filterIsInstance<Polyline>().firstOrNull() ?: Polyline().apply {
                 outlinePaint.color = android.graphics.Color.GREEN
-                outlinePaint.strokeWidth = 10f
+                outlinePaint.strokeWidth = 36f
                 map.overlays.add(this)
             }
             if (polyline.actualPoints.size != points.size) {
@@ -143,52 +145,63 @@ fun MapScreen(
             }
         }
     }
-    
+
     // Decoupled Coroutine for Drawing Detections (Pin + Aura)
     LaunchedEffect(detections, mapViewRef) {
         val map = mapViewRef ?: return@LaunchedEffect
-        
+
         // Remove existing hazard overlays (but keep the active ride route line!)
-        val existingHazards = map.overlays.filter { 
-            (it is Polygon) || (it is Marker && it.title?.startsWith("Road:") == true) 
+        val existingHazards = map.overlays.filter {
+            (it is Polygon) || (it is Marker && it.title?.startsWith("Road:") == true)
         }
         map.overlays.removeAll(existingHazards)
-        
+
         for (detection in detections) {
             val center = GeoPoint(detection.latitude, detection.longitude)
-            
+
             // 1. Create the Soft Heat Aura (Polygon)
             val aura = Polygon(map)
-            aura.points = Polygon.pointsAsCircle(center, 15.0) // 15m radius covers a standard street
-            
-            // Set Color based on severity (No stroke border, just a soft fill)
+            // CHANGED: 8.0 meters is the sweet spot. Visible from afar, but won't swallow the screen close up.
+            aura.points = Polygon.pointsAsCircle(center, 8.0)
+
             val color = when (detection.severity.lowercase()) {
                 "minor" -> android.graphics.Color.GREEN
                 "moderate" -> android.graphics.Color.YELLOW
                 "severe" -> android.graphics.Color.RED
                 else -> android.graphics.Color.GRAY
             }
-            
-            // 150/255 alpha for a visible but transparent aura
+
             aura.fillPaint.color = android.graphics.Color.argb(150, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
-            aura.outlinePaint.color = android.graphics.Color.TRANSPARENT 
+            aura.outlinePaint.color = android.graphics.Color.TRANSPARENT
+
+            // CHANGED: Force the aura to be visible on load. The MapListener will handle fading later.
+            aura.isVisible = true
             map.overlays.add(aura)
 
-            // 2. Create the Map Pin (Marker) on top
+            // 2. Create the Map Pin (Marker)
             val marker = Marker(map)
             marker.position = center
             marker.title = "Road: ${detection.roadName.ifBlank { "Unknown" }}"
             marker.snippet = "Severity: ${detection.severity.uppercase()}\nTime: ${java.util.Date(detection.timestamp)}"
-            
-            // Tint the pin to match the severity
-            val drawable = ContextCompat.getDrawable(context, org.osmdroid.library.R.drawable.marker_default)?.mutate()
-            drawable?.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY)
-            marker.icon = drawable
-            
+
+            val iconRes = if (detection.severity.equals("severe", ignoreCase = true)) {
+                R.drawable.ic_pin_severe
+            } else {
+                R.drawable.ic_pin_moderate
+            }
+
+            val originalDrawable = ContextCompat.getDrawable(context, iconRes)
+            originalDrawable?.let {
+                val bitmap = it.toBitmap(45, 60)
+                marker.icon = android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+            }
+
+            // CHANGED: Force the pin to be fully visible on load.
+            marker.setAlpha(1.0f)
+
             map.overlays.add(marker)
-        }
-        map.invalidate()
-    }
+        } // THIS closes the 'for' loop
+    } // THIS closes the 'LaunchedEffect' block
 
     Box(
         modifier = modifier
@@ -240,19 +253,44 @@ fun MapScreen(
                             }
                         }
                     }
+                    
+                    val riderDrawable = ContextCompat.getDrawable(ctx, R.drawable.ic_rider_circle)
+                    riderDrawable?.let {
+                        val bitmap = it.toBitmap(80, 80) // Scales the vector sharply to a crisp 80x80px marker
+                        locationOverlay.setPersonIcon(bitmap)
+                        locationOverlay.setDirectionArrow(bitmap, bitmap) // Replaces directional chevrons with your clean black circle
+                    }
+                    
                     this.overlays.add(locationOverlay)
 
-                    if (hasLocationPermission) {
-                        locationOverlay.enableMyLocation()
-                        if (isRideActive) {
-                            locationOverlay.enableFollowLocation()
-                        }
-                        locationOverlay.runOnFirstFix {
-                            post {
-                                locationOverlay.myLocation?.let { controller.setCenter(it) }
+                    // ADDED: Map Listener to handle fading pins on zoom out AND zoom in
+                    this.addMapListener(object : org.osmdroid.events.MapListener {
+                        override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean = false
+
+                        override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean {
+                            val zoom = event?.zoomLevel ?: return false
+
+                            // Dual-Fade Logic for the Pin: Vanish when zoomed OUT (<13) and vanish when zoomed IN (>18.5)
+                            val alpha = when {
+                                zoom < 13.0 -> 0.0f
+                                zoom in 13.0..14.0 -> (zoom - 13.0).toFloat()
+                                zoom in 14.0..17.5 -> 1.0f
+                                zoom in 17.5..18.5 -> (18.5 - zoom).toFloat()
+                                else -> 0.0f
                             }
+
+                            // Apply fading transparency ONLY to the Map Pins.
+                            // The Polygon (colored circle) is ignored here, so it stays visible forever!
+                            this@apply.overlays.forEach { overlay ->
+                                if (overlay is Marker && overlay.title?.startsWith("Road:") == true) {
+                                    overlay.setAlpha(alpha)
+                                }
+                            }
+
+                            this@apply.invalidate()
+                            return true
                         }
-                    }
+                    })
                 }
             },
             update = { mapView ->
