@@ -43,7 +43,10 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import androidx.core.content.ContextCompat
 import com.pupspc.mapalubak.state.RideStateManager
-import com.pupspc.mapalubak.ui.theme.*
+import com.pupspc.mapalubak.ui.theme.BaseBackground
+import com.pupspc.mapalubak.ui.theme.InkPrimary
+import com.pupspc.mapalubak.ui.theme.LimeAccent
+import com.pupspc.mapalubak.ui.theme.TextMuted
 
 object MapStateManager {
     var lastKnownCenter: GeoPoint? = null
@@ -336,7 +339,6 @@ fun MapScreen(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                LegendItem(color = LimeAccent, label = "Minor")
                 LegendItem(color = Color(0xFFFFCC00), label = "Moderate")
                 LegendItem(color = Color(0xFFFF3B30), label = "Severe")
             }
