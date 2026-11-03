@@ -3,7 +3,6 @@ package com.pupspc.mapalubak.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -223,8 +222,6 @@ fun ReportScreen(
                     ActivityLogCard(
                         title = "$dayStr · Ride Session",
                         subtitle = "$distStr km · ${ride.bumpCount} bumps",
-                        syncStatus = ride.syncStatus,
-                        isSynced = ride.syncStatus != "Pending",
                         shadowColor = shadowColor,
                         onShareClick = {
                             coroutineScope.launch {
@@ -348,8 +345,6 @@ fun TelemetryBar(
 fun ActivityLogCard(
     title: String,
     subtitle: String,
-    syncStatus: String,
-    isSynced: Boolean,
     shadowColor: Color,
     onShareClick: (() -> Unit)? = null
 ) {
@@ -394,40 +389,6 @@ fun ActivityLogCard(
                             .size(20.dp)
                             .clickable { onShareClick() }
                     )
-                }
-
-                // Sync Status Badge Pill
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.onSurface)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        isSynced -> MaterialTheme.colorScheme.primary
-                                        syncStatus.equals("Pending", ignoreCase = true) -> WarningAmber
-                                        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
-                                    }
-                                )
-                        )
-                        Text(
-                            text = syncStatus,
-                            fontSize = 10.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.surface
-                        )
-                    }
                 }
             }
         }

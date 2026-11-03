@@ -43,7 +43,10 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import androidx.core.content.ContextCompat
 import com.pupspc.mapalubak.state.RideStateManager
-import com.pupspc.mapalubak.ui.theme.*
+import com.pupspc.mapalubak.ui.theme.BaseBackground
+import com.pupspc.mapalubak.ui.theme.InkPrimary
+import com.pupspc.mapalubak.ui.theme.LimeAccent
+import com.pupspc.mapalubak.ui.theme.TextMuted
 
 object MapStateManager {
     var lastKnownCenter: GeoPoint? = null
