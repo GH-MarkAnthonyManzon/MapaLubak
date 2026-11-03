@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,9 +44,24 @@ fun BottomNavBar(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    // Dynamic colors from MaterialTheme for light/dark mode support
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val textColor = MaterialTheme.colorScheme.onBackground
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val primaryColor = MaterialTheme.colorScheme.primary
+
+    // Tonal contrast for dark mode so navbar doesn't blend into background
+    val isDark = backgroundColor == Color(0xFF121212)
+    val navContainerColor = if (isDark) Color(0xFF16251A) else surfaceColor
+    val shadowColor = if (isDark) Color(0xFF000000) else Color(0xFFD1D1D8)
+
+    // Helper navigation function
     fun navigateToTopLevel(route: String) {
         navController.navigate(route) {
-            popUpTo(Screen.Home.route) { saveState = true }
+            popUpTo(Screen.Home.route) {
+                saveState = true
+            }
             launchSingleTop = true
             restoreState = true
         }
@@ -63,9 +79,13 @@ fun BottomNavBar(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .height(68.dp)
-                .shadow(elevation = 8.dp, shape = RoundedCornerShape(32.dp), spotColor = Color(0xFFD1D1D8)),
+                .shadow(
+                    elevation = if (isDark) 10.dp else 8.dp,
+                    shape = RoundedCornerShape(32.dp),
+                    spotColor = shadowColor
+                ),
             shape = RoundedCornerShape(32.dp),
-            colors = CardDefaults.cardColors(containerColor = BaseBackground)
+            colors = CardDefaults.cardColors(containerColor = navContainerColor)
         ) {
             Row(
                 modifier = Modifier
@@ -84,13 +104,19 @@ fun BottomNavBar(
                         icon = Icons.Default.Home,
                         label = "HOME",
                         selected = currentRoute == Screen.Home.route,
-                        onClick = { navigateToTopLevel(Screen.Home.route) }
+                        onClick = { navigateToTopLevel(Screen.Home.route) },
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        primaryColor = primaryColor
                     )
                     NavBarItem(
                         icon = Icons.Default.Place,
                         label = "MAP",
                         selected = currentRoute == Screen.Map.route,
-                        onClick = { navigateToTopLevel(Screen.Map.route) }
+                        onClick = { navigateToTopLevel(Screen.Map.route) },
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        primaryColor = primaryColor
                     )
                 }
 
@@ -107,13 +133,19 @@ fun BottomNavBar(
                         icon = Icons.Default.Info,
                         label = "REPORT",
                         selected = currentRoute == Screen.Report.route,
-                        onClick = { navigateToTopLevel(Screen.Report.route) }
+                        onClick = { navigateToTopLevel(Screen.Report.route) },
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        primaryColor = primaryColor
                     )
                     NavBarItem(
                         icon = Icons.Default.Person,
                         label = "PROFILE",
                         selected = currentRoute == Screen.Profile.route,
-                        onClick = { navigateToTopLevel(Screen.Profile.route) }
+                        onClick = { navigateToTopLevel(Screen.Profile.route) },
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        primaryColor = primaryColor
                     )
                 }
             }
@@ -125,16 +157,16 @@ fun BottomNavBar(
                 .align(Alignment.TopCenter)
                 .offset(y = (-18).dp)
                 .size(64.dp)
-                .shadow(elevation = 8.dp, shape = CircleShape, spotColor = LimeAccent)
+                .shadow(elevation = 8.dp, shape = CircleShape, spotColor = primaryColor)
                 .clip(CircleShape)
-                .background(if (isRideActive) Color(0xFFFF3B30) else LimeAccent)
+                .background(if (isRideActive) Color(0xFFFF3B30) else primaryColor)
                 .clickable { onRideActionClick() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (isRideActive) Icons.Default.Stop else Icons.Default.PlayArrow,
                 contentDescription = if (isRideActive) "Stop Ride" else "Start Ride",
-                tint = if (isRideActive) Color.White else InkPrimary,
+                tint = if (isRideActive) Color.White else Color.Black,
                 modifier = Modifier.size(30.dp)
             )
         }
@@ -146,7 +178,10 @@ private fun NavBarItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    textColor: Color,
+    mutedColor: Color,
+    primaryColor: Color
 ) {
     Column(
         modifier = Modifier
@@ -158,7 +193,7 @@ private fun NavBarItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) InkPrimary else TextMuted,
+            tint = if (selected) textColor else mutedColor,
             modifier = Modifier.size(20.dp)
         )
         Text(
@@ -166,7 +201,7 @@ private fun NavBarItem(
             fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            color = if (selected) InkPrimary else TextMuted
+            color = if (selected) textColor else mutedColor
         )
         if (selected) {
             Spacer(modifier = Modifier.height(2.dp))
@@ -174,7 +209,7 @@ private fun NavBarItem(
                 modifier = Modifier
                     .size(4.dp)
                     .clip(CircleShape)
-                    .background(LimeAccent)
+                    .background(primaryColor)
             )
         }
     }

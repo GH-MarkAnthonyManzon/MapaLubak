@@ -206,7 +206,7 @@ fun MapScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(BaseBackground) // Fallback background if map is loading
+            .background(MaterialTheme.colorScheme.background) // Fallback background if map is loading
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -322,7 +322,7 @@ fun MapScreen(
                 .padding(top = 20.dp)
                 .shadow(elevation = 6.dp, shape = RoundedCornerShape(30.dp), spotColor = Color.Black.copy(alpha = 0.15f))
                 .clip(RoundedCornerShape(30.dp))
-                .background(BaseBackground)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -330,7 +330,7 @@ fun MapScreen(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(26.dp))
-                    .background(if (selectedFilterTab == 0) LimeAccent else Color.Transparent)
+                    .background(if (selectedFilterTab == 0) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { selectedFilterTab = 0 }
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
@@ -339,7 +339,7 @@ fun MapScreen(
                     text = "My Detections",
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = InkPrimary
+                    color = if (selectedFilterTab == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
             }
 
@@ -347,7 +347,7 @@ fun MapScreen(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(26.dp))
-                    .background(if (selectedFilterTab == 1) LimeAccent else Color.Transparent)
+                    .background(if (selectedFilterTab == 1) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { selectedFilterTab = 1 }
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
@@ -356,7 +356,7 @@ fun MapScreen(
                     text = "All Users",
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (selectedFilterTab == 1) InkPrimary else TextMuted
+                    color = if (selectedFilterTab == 1) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
             }
         }
@@ -368,7 +368,7 @@ fun MapScreen(
                 .padding(top = 80.dp, start = 16.dp)
                 .shadow(elevation = 6.dp, shape = RoundedCornerShape(20.dp), spotColor = Color.Black.copy(alpha = 0.1f)),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = BaseBackground)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -386,8 +386,8 @@ fun MapScreen(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp),
-            containerColor = LimeAccent,
-            contentColor = InkPrimary
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         ) {
             Icon(
                 imageVector = Icons.Default.Layers,
@@ -415,7 +415,7 @@ fun LegendItem(color: Color, label: String) {
                     .fillMaxSize()
                     .padding(2.dp)
                     .clip(CircleShape)
-                    .background(InkPrimary)
+                    .background(MaterialTheme.colorScheme.surface)
             )
         }
         Text(
@@ -423,7 +423,7 @@ fun LegendItem(color: Color, label: String) {
             fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Medium,
-            color = InkPrimary
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
