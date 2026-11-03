@@ -87,20 +87,18 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                // 1. Declare settingResultRequest first
                 val settingResultRequest = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.StartIntentSenderForResult()
                 ) { activityResult ->
                     if (activityResult.resultCode == android.app.Activity.RESULT_OK) {
-                        val serviceIntent = Intent(context, RideTrackingService::class.java)
-                        ContextCompat.startForegroundService(context, serviceIntent)
+                        val startIntent = Intent(context, RideTrackingService::class.java).apply { action = "ACTION_START_RIDE" }
+                        ContextCompat.startForegroundService(context, startIntent)
                         Toast.makeText(context, "Ride tracking started", Toast.LENGTH_SHORT).show()
                     } else {
                         Toast.makeText(context, "Location must be enabled to start ride", Toast.LENGTH_SHORT).show()
                     }
                 }
 
-                // 2. Declare checkLocationSettings second
                 val checkLocationSettings = {
                     val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000).build()
                     val builder = LocationSettingsRequest.Builder().addLocationRequest(locationRequest)
@@ -108,9 +106,10 @@ class MainActivity : ComponentActivity() {
                     val task = client.checkLocationSettings(builder.build())
 
                     task.addOnSuccessListener {
-                        val serviceIntent = Intent(context, RideTrackingService::class.java)
                         if (isRideActive) {
-                            context.stopService(serviceIntent)
+                            // Stop the ride portion of the service
+                            val stopIntent = Intent(context, RideTrackingService::class.java).apply { action = "ACTION_STOP_RIDE" }
+                            context.startService(stopIntent)
 
                             val uid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
                             val distance = RideStateManager.rideDistanceKm.value
@@ -119,29 +118,24 @@ class MainActivity : ComponentActivity() {
 
                             if (distance > 0.0 && durationSec > 0) {
                                 val rideRecord = RideRecord(
-                                    userId = uid,
-                                    startTime = System.currentTimeMillis() - (durationSec * 1000),
-                                    endTime = System.currentTimeMillis(),
-                                    distanceKm = distance,
-                                    durationMin = durationSec / 60,
-                                    bumpCount = RideStateManager.bumpCount.value,
-                                    routePoints = points,
-                                    syncStatus = "Pending"
+                                    userId = uid, startTime = System.currentTimeMillis() - (durationSec * 1000),
+                                    endTime = System.currentTimeMillis(), distanceKm = distance,
+                                    durationMin = durationSec / 60, bumpCount = RideStateManager.bumpCount.value,
+                                    routePoints = points, syncStatus = "Pending"
                                 )
-
                                 lifecycleScope.launch {
                                     val success = FirestoreManager.saveRide(rideRecord)
                                     if (success) {
-                                        Toast.makeText(context, "Ride Saved: ${String.format("%.1f", distance)} km in ${durationSec / 60} min", Toast.LENGTH_LONG).show()
-                                    } else {
-                                        Toast.makeText(context, "Failed to save ride to cloud.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Ride Saved: ${String.format("%.1f", distance)} km", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             } else {
                                 Toast.makeText(context, "Ride stopped (Too short to save)", Toast.LENGTH_SHORT).show()
                             }
                         } else {
-                            ContextCompat.startForegroundService(context, serviceIntent)
+                            // Start the ride portion of the service
+                            val startIntent = Intent(context, RideTrackingService::class.java).apply { action = "ACTION_START_RIDE" }
+                            ContextCompat.startForegroundService(context, startIntent)
                             Toast.makeText(context, "Ride tracking started", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -149,27 +143,20 @@ class MainActivity : ComponentActivity() {
                         if (exception is ResolvableApiException) {
                             try {
                                 settingResultRequest.launch(IntentSenderRequest.Builder(exception.resolution).build())
-                            } catch (sendEx: IntentSender.SendIntentException) {
-                                // Ignore
-                            }
-                        } else {
-                            Toast.makeText(context, "Location settings are inadequate", Toast.LENGTH_SHORT).show()
+                            } catch (sendEx: IntentSender.SendIntentException) {}
                         }
                     }
                 }
 
-                // 3. Declare locationPermissionLauncher third so it can safely reference checkLocationSettings
                 val locationPermissionLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestMultiplePermissions()
                 ) { permissions ->
                     val hasLoc = permissions.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false) ||
                             permissions.getOrDefault(Manifest.permission.ACCESS_COARSE_LOCATION, false)
-
                     val hasBt = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                             permissions.getOrDefault(Manifest.permission.BLUETOOTH_SCAN, false)
 
                     hasLocationPermission = hasLoc && hasBt
-
                     if (hasLocationPermission) {
                         checkLocationSettings()
                     } else {
@@ -177,7 +164,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Global Proximity Alert Engine
                 var lastAlertedPotholeId by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(currentLocation) {
                     val currentLoc = currentLocation
@@ -188,10 +174,8 @@ class MainActivity : ComponentActivity() {
 
                         for (pothole in severePotholes) {
                             val distanceKm = RideStateManager.calculateHaversineDistance(
-                                currentLoc.latitude, currentLoc.longitude,
-                                pothole.latitude, pothole.longitude
+                                currentLoc.latitude, currentLoc.longitude, pothole.latitude, pothole.longitude
                             )
-
                             if (distanceKm < minDistance) {
                                 minDistance = distanceKm
                                 closestPotholeId = "${pothole.timestamp}_${pothole.latitude}"
@@ -201,26 +185,18 @@ class MainActivity : ComponentActivity() {
 
                         if (minDistance <= 0.1) {
                             if (lastAlertedPotholeId != closestPotholeId) {
-                                val intent = Intent(context, MainActivity::class.java).apply {
-                                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                }
-                                val pendingIntent = PendingIntent.getActivity(
-                                    context, 0, intent,
-                                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                                )
-
+                                val intent = Intent(context, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP }
+                                val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                                 val builder = NotificationCompat.Builder(context, "RideTrackingChannel")
                                     .setSmallIcon(android.R.drawable.ic_dialog_alert)
                                     .setContentTitle("⚠️ HAZARD WARNING")
                                     .setContentText("Approaching ${closestRoadName?.ifBlank { "Unknown Road" }}!")
                                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                                     .setVibrate(longArrayOf(0, 500, 200, 500))
-                                    .setContentIntent(pendingIntent)
-                                    .setAutoCancel(true)
+                                    .setContentIntent(pendingIntent).setAutoCancel(true)
 
                                 val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                                 notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
-
                                 lastAlertedPotholeId = closestPotholeId
                             }
                         } else if (minDistance > 0.15) {
@@ -259,65 +235,28 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                    ) {
-                        NavHost(
-                            navController = navController,
-                            startDestination = Screen.Login.route
-                        ) {
+                    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                        NavHost(navController = navController, startDestination = Screen.Login.route) {
                             composable(Screen.Login.route) {
                                 LoginScreen(
-                                    onLoginClick = {
-                                        navController.navigate(Screen.Home.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
-                                    },
+                                    onLoginClick = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } },
                                     onCreateAccountClick = { navController.navigate(Screen.SignUp.route) }
                                 )
                             }
                             composable(Screen.SignUp.route) {
                                 SignUpScreen(
                                     onBackClick = { navController.popBackStack() },
-                                    onSignUpSuccess = {
-                                        navController.navigate(Screen.Home.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
-                                    },
-                                    onNavigateToLogin = {
-                                        navController.navigate(Screen.Login.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
-                                    }
+                                    onSignUpSuccess = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } },
+                                    onNavigateToLogin = { navController.navigate(Screen.Login.route) { popUpTo(Screen.Login.route) { inclusive = true } } }
                                 )
                             }
-                            composable(Screen.Home.route) {
-                                HomeScreen()
+                            composable(Screen.Home.route) { HomeScreen() }
+                            composable(route = Screen.Map.route, deepLinks = listOf(navDeepLink { uriPattern = "mapalubak://share/{token}" })) {
+                                MapScreen(hasLocationPermission = hasLocationPermission, isRideActive = isRideActive)
                             }
-                            composable(
-                                route = Screen.Map.route,
-                                deepLinks = listOf(
-                                    navDeepLink { uriPattern = "mapalubak://share/{token}" }
-                                )
-                            ) {
-                                MapScreen(
-                                    hasLocationPermission = hasLocationPermission,
-                                    isRideActive = isRideActive
-                                )
-                            }
-                            composable(Screen.Report.route) {
-                                ReportScreen()
-                            }
+                            composable(Screen.Report.route) { ReportScreen() }
                             composable(Screen.Profile.route) {
-                                ProfileScreen(
-                                    onLogoutClick = {
-                                        navController.navigate(Screen.Login.route) {
-                                            popUpTo(Screen.Home.route) { inclusive = true }
-                                        }
-                                    }
-                                )
+                                ProfileScreen(onLogoutClick = { navController.navigate(Screen.Login.route) { popUpTo(Screen.Home.route) { inclusive = true } } })
                             }
                         }
                     }

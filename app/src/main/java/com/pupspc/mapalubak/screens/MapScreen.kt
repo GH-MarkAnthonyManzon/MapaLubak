@@ -336,7 +336,7 @@ fun MapScreen(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                LegendItem(color = LimeAccent, label = "Minor")
+                // Minor removed completely
                 LegendItem(color = Color(0xFFFFCC00), label = "Moderate")
                 LegendItem(color = Color(0xFFFF3B30), label = "Severe")
             }

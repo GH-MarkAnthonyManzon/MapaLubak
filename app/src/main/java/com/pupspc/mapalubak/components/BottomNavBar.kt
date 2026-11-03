@@ -45,13 +45,8 @@ fun BottomNavBar(
 
     fun navigateToTopLevel(route: String) {
         navController.navigate(route) {
-            // Pop up to Home screen to avoid building a massive back stack
-            popUpTo(Screen.Home.route) {
-                saveState = true
-            }
-            // Avoid multiple copies of the same destination when reselecting
+            popUpTo(Screen.Home.route) { saveState = true }
             launchSingleTop = true
-            // Restore state when reselecting a previously selected item
             restoreState = true
         }
     }
