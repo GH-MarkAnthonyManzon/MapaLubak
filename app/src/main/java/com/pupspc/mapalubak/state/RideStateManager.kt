@@ -11,6 +11,12 @@ object RideStateManager {
     private val _isRideActive = MutableStateFlow(false)
     val isRideActive: StateFlow<Boolean> = _isRideActive.asStateFlow()
 
+    private val _isDeviceConnected = MutableStateFlow(false)
+    val isDeviceConnected: StateFlow<Boolean> = _isDeviceConnected.asStateFlow()
+
+    private val _isSensorActive = MutableStateFlow(false)
+    val isSensorActive: StateFlow<Boolean> = _isSensorActive.asStateFlow()
+
     private val _rideDurationSeconds = MutableStateFlow(0L)
     val rideDurationSeconds: StateFlow<Long> = _rideDurationSeconds.asStateFlow()
 
@@ -29,18 +35,14 @@ object RideStateManager {
     private val _severePotholes = MutableStateFlow<List<DetectionRecord>>(emptyList())
     val severePotholes: StateFlow<List<DetectionRecord>> = _severePotholes.asStateFlow()
 
-    fun setRideActive(active: Boolean) {
-        _isRideActive.value = active
-    }
+    fun setRideActive(active: Boolean) { _isRideActive.value = active }
+    fun setDeviceConnected(connected: Boolean) { _isDeviceConnected.value = connected }
+    fun setSensorActive(active: Boolean) { _isSensorActive.value = active }
 
-    fun incrementDuration() {
-        _rideDurationSeconds.value += 1
-    }
+    fun incrementDuration() { _rideDurationSeconds.value += 1 }
 
     fun addRoutePoint(point: GeoPoint) {
-        _currentLocation.value = point // Always update current location for proximity alerts
-        
-        // Only accumulate points and distance if a ride is actually active!
+        _currentLocation.value = point
         if (_isRideActive.value) {
             val currentList = _routePoints.value
             if (currentList.isNotEmpty()) {
@@ -67,7 +69,7 @@ object RideStateManager {
     }
 
     fun calculateHaversineDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6371.0 // Radius of earth in kilometers
+        val r = 6371.0
         val dLat = Math.toRadians(lat2 - lat1)
         val dLon = Math.toRadians(lon2 - lon1)
         val a = sin(dLat / 2) * sin(dLat / 2) +
@@ -77,7 +79,5 @@ object RideStateManager {
         return r * c
     }
 
-    fun incrementBumpCount() {
-        _bumpCount.value += 1
-    }
+    fun incrementBumpCount() { _bumpCount.value += 1 }
 }
