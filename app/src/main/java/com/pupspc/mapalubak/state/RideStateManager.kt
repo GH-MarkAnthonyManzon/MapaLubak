@@ -76,4 +76,8 @@ object RideStateManager {
         val c = 2 * atan2(sqrt(a), sqrt(1 - a))
         return r * c
     }
+
+    fun incrementBumpCount() {
+        _bumpCount.value += 1
+    }
 }
