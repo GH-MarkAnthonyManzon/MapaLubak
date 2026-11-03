@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
 import com.pupspc.mapalubak.data.model.DetectionRecord
@@ -42,6 +43,16 @@ fun ReportScreen(
     var currentWeekText by remember { mutableStateOf("Loading...") }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+
+    // Dynamic theme colors
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val textColor = MaterialTheme.colorScheme.onBackground
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val insetColor = MaterialTheme.colorScheme.surfaceVariant
+    val isDark = isSystemInDarkTheme() || backgroundColor == Color(0xFF121212) || backgroundColor == InkPrimary
+    val shadowColor = if (isDark) Color.Black else Color(0xFFD1D1D8)
 
     LaunchedEffect(Unit) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
@@ -97,7 +108,7 @@ fun ReportScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BaseBackground)
+            .background(backgroundColor)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(top = 24.dp, bottom = 120.dp) // Bottom padding so navbar doesn't cover content
@@ -109,7 +120,7 @@ fun ReportScreen(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
-            color = TextMuted
+            color = mutedColor
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -118,7 +129,7 @@ fun ReportScreen(
             text = "This Week's Telemetry",
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = InkPrimary,
+            color = textColor,
             lineHeight = 32.sp
         )
 
@@ -132,18 +143,24 @@ fun ReportScreen(
             ReportStatCard(
                 modifier = Modifier.weight(1f),
                 label = "RIDES",
-                value = rides.size.toString()
+                value = rides.size.toString(),
+                primaryColor = primaryColor,
+                isDark = isDark
             )
             ReportStatCard(
                 modifier = Modifier.weight(1.1f),
                 label = "DISTANCE",
                 value = formattedDistance,
-                unit = "km"
+                unit = "km",
+                primaryColor = primaryColor,
+                isDark = isDark
             )
             ReportStatCard(
                 modifier = Modifier.weight(1f),
                 label = "DETECTIONS",
-                value = detections.size.toString()
+                value = detections.size.toString(),
+                primaryColor = primaryColor,
+                isDark = isDark
             )
         }
 
@@ -153,9 +170,9 @@ fun ReportScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = Color(0xFFD1D1D8)),
+                .shadow(elevation = 6.dp, shape = RoundedCornerShape(26.dp), spotColor = shadowColor),
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = BaseBackground)
+            colors = CardDefaults.cardColors(containerColor = surfaceColor)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -163,12 +180,12 @@ fun ReportScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionLabel(text = "DAILY DETECTIONS")
+                    SectionLabel(text = "DAILY DETECTIONS", color = mutedColor)
                     Text(
                         text = if (maxDailyDetections > 0) "$maxDailyDetections on $peakDayName" else "No Data",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = InkPrimary
+                        color = textColor
                     )
                 }
 
@@ -187,7 +204,11 @@ fun ReportScreen(
                         TelemetryBar(
                             day = daysOfWeek[i],
                             heightFraction = visualFraction,
-                            isActive = (i == peakDayIndex && maxDailyDetections > 0)
+                            isActive = (i == peakDayIndex && maxDailyDetections > 0),
+                            insetColor = insetColor,
+                            primaryColor = primaryColor,
+                            textColor = textColor,
+                            mutedColor = mutedColor
                         )
                     }
                 }
@@ -197,7 +218,7 @@ fun ReportScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // --- Activity Log Section ---
-        SectionLabel(text = "ACTIVITY LOG")
+        SectionLabel(text = "ACTIVITY LOG", color = mutedColor)
         Spacer(modifier = Modifier.height(12.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -205,7 +226,7 @@ fun ReportScreen(
                 Text(
                     text = "No rides recorded yet.",
                     fontSize = 14.sp,
-                    color = TextMuted,
+                    color = mutedColor,
                     modifier = Modifier.padding(vertical = 20.dp)
                 )
             } else {
@@ -218,10 +239,14 @@ fun ReportScreen(
                         subtitle = "$distStr km · ${ride.bumpCount} bumps",
                         syncStatus = ride.syncStatus,
                         isSynced = ride.syncStatus != "Pending",
+                        surfaceColor = surfaceColor,
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        insetColor = insetColor,
+                        shadowColor = shadowColor,
+                        isDark = isDark,
                         onShareClick = {
                             coroutineScope.launch {
-                                // ride.userId acts as the rideId for now until we add a proper ID field to RideRecord
-                                // For true uniqueness, we use startTime to generate a pseudo-ID if rideId isn't on the model
                                 val pseudoRideId = ride.userId + "_" + ride.startTime 
                                 val link = FirestoreManager.generateShareLink(pseudoRideId, ride.userId)
                                 if (link != null) {
@@ -249,13 +274,20 @@ fun ReportStatCard(
     modifier: Modifier = Modifier,
     label: String,
     value: String,
-    unit: String? = null
+    unit: String? = null,
+    primaryColor: Color,
+    isDark: Boolean
 ) {
+    val cardBg = Color(0xFF1E1E1E)
+    val labelColor = primaryColor
+    val contentColor = Color.White
+    val shadowColor = if (isDark) Color.Black else Color(0xFFB0B0C0)
+
     Card(
         modifier = modifier
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(20.dp), spotColor = Color(0xFFD1D1D8)),
+            .shadow(elevation = 6.dp, shape = RoundedCornerShape(20.dp), spotColor = shadowColor),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = BaseBackground)
+        colors = CardDefaults.cardColors(containerColor = cardBg)
     ) {
         Column(
             modifier = Modifier
@@ -269,7 +301,7 @@ fun ReportStatCard(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                color = TextMuted
+                color = labelColor
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -280,14 +312,14 @@ fun ReportStatCard(
                     text = value,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = InkPrimary
+                    color = contentColor
                 )
                 if (unit != null) {
                     Text(
                         text = unit,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextMuted,
+                        color = contentColor.copy(alpha = 0.6f),
                         modifier = Modifier.padding(bottom = 3.dp)
                     )
                 }
@@ -300,7 +332,11 @@ fun ReportStatCard(
 fun TelemetryBar(
     day: String,
     heightFraction: Float,
-    isActive: Boolean
+    isActive: Boolean,
+    insetColor: Color,
+    primaryColor: Color,
+    textColor: Color,
+    mutedColor: Color
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -312,7 +348,7 @@ fun TelemetryBar(
                 .width(28.dp)
                 .height(110.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(InsetGray),
+                .background(insetColor),
             contentAlignment = Alignment.BottomCenter
         ) {
             // Filled portion of the bar
@@ -321,7 +357,7 @@ fun TelemetryBar(
                     .fillMaxWidth()
                     .fillMaxHeight(heightFraction)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (isActive) LimeAccent else InkPrimary.copy(alpha = 0.75f))
+                    .background(if (isActive) primaryColor else textColor.copy(alpha = 0.75f))
             )
         }
 
@@ -330,7 +366,7 @@ fun TelemetryBar(
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            color = TextMuted
+            color = mutedColor
         )
     }
 }
@@ -341,14 +377,20 @@ fun ActivityLogCard(
     subtitle: String,
     syncStatus: String,
     isSynced: Boolean,
+    surfaceColor: Color,
+    textColor: Color,
+    mutedColor: Color,
+    insetColor: Color,
+    shadowColor: Color,
+    isDark: Boolean,
     onShareClick: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = 3.dp, shape = RoundedCornerShape(20.dp), spotColor = Color(0xFFD1D1D8))
+            .shadow(elevation = 3.dp, shape = RoundedCornerShape(20.dp), spotColor = shadowColor)
             .clip(RoundedCornerShape(20.dp))
-            .background(BaseBackground)
+            .background(surfaceColor)
             .padding(16.dp)
     ) {
         Row(
@@ -361,14 +403,14 @@ fun ActivityLogCard(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = InkPrimary
+                    color = textColor
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted
+                    color = mutedColor
                 )
             }
 
@@ -379,7 +421,7 @@ fun ActivityLogCard(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "Share Ride",
-                        tint = TextMuted,
+                        tint = mutedColor,
                         modifier = Modifier
                             .size(20.dp)
                             .clickable { onShareClick() }
@@ -387,10 +429,13 @@ fun ActivityLogCard(
                 }
 
                 // Sync Status Badge Pill
+                val badgeBg = if (isDark) insetColor else InkPrimary
+                val badgeTextColor = if (isDark) textColor else Color.White
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(InkPrimary)
+                        .background(badgeBg)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -406,7 +451,7 @@ fun ActivityLogCard(
                                     when {
                                         isSynced -> LimeAccent
                                         syncStatus.equals("Pending", ignoreCase = true) -> WarningAmber
-                                        else -> TextMuted
+                                        else -> mutedColor
                                     }
                                 )
                         )
@@ -415,19 +460,20 @@ fun ActivityLogCard(
                             fontSize = 10.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = badgeTextColor
                         )
                     }
                 }
             }
         }
     }
-
 }
+
 @Composable
 fun SectionLabel(
     text: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    color: Color
 ) {
     Text(
         text = text,
@@ -435,7 +481,7 @@ fun SectionLabel(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp,
-        color = TextMuted,
+        color = color,
         modifier = modifier
     )
 }
