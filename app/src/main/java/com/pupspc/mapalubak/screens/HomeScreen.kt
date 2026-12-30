@@ -96,7 +96,9 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 // Top Pill syncs perfectly with physical ESP32 connection
                 StatusPill(
                     label = if (isDeviceConnected) "ESP32 Connected" else "ESP32 Disconnected",
-                    dotColor = if (isDeviceConnected) LimeAccent else Color.Red
+                    dotColor = if (isDeviceConnected) LimeAccent else Color.Red,
+                    backgroundColor = surfaceColor,
+                    textColor = textColor
                 )
             }
         }
