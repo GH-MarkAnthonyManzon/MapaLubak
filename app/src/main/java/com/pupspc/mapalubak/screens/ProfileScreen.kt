@@ -51,13 +51,23 @@ import com.google.firebase.auth.FirebaseAuth
 import com.pupspc.mapalubak.data.FirestoreManager
 
 import com.pupspc.mapalubak.data.model.RideRecord
-
+import com.pupspc.mapalubak.state.RideStateManager
 import com.pupspc.mapalubak.ui.theme.*
-
 import kotlinx.coroutines.launch
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import java.text.SimpleDateFormat
 
@@ -81,7 +91,7 @@ fun ProfileScreen(
 
 ) {
 
-    var notificationsEnabled by remember { mutableStateOf(true) }
+    val notificationsEnabled by RideStateManager.notificationsEnabled.collectAsStateWithLifecycle()
 
     var dpwhSharingEnabled by remember { mutableStateOf(true) }
 
@@ -109,6 +119,40 @@ fun ProfileScreen(
 
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("mapalubak_prefs", Context.MODE_PRIVATE) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun computePermissionState(): Pair<Boolean, String> {
+        val hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasBluetooth = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+        val hasNotifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+        val missing = mutableListOf<String>()
+        if (!hasLocation) missing.add("Location")
+        if (!hasBluetooth) missing.add("Bluetooth")
+        if (!hasNotifications) missing.add("Alerts")
+
+        return if (missing.isEmpty()) {
+            true to "Granted"
+        } else {
+            false to "Missing (${missing.size})"
+        }
+    }
+
+    var permissionState by remember { mutableStateOf(computePermissionState()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionState = computePermissionState()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
 
 
@@ -140,7 +184,8 @@ fun ProfileScreen(
 
                 userFullName = userRecord.fullName.ifBlank { "Unknown Rider" }
 
-                notificationsEnabled = userRecord.notificationsEnabled
+                RideStateManager.setNotificationsEnabled(userRecord.notificationsEnabled)
+                prefs.edit().putBoolean("notifications_enabled", userRecord.notificationsEnabled).apply()
 
                 dpwhSharingEnabled = userRecord.dpwhConsent
 
@@ -587,15 +632,16 @@ fun ProfileScreen(
 
                     checked = notificationsEnabled,
 
-                    onCheckedChange = {
+                    onCheckedChange = { enabled ->
 
-                        notificationsEnabled = it
+                        RideStateManager.setNotificationsEnabled(enabled)
+                        prefs.edit().putBoolean("notifications_enabled", enabled).apply()
 
                         uid?.let { id ->
 
                             coroutineScope.launch {
 
-                                FirestoreManager.updateUserPreferences(id, notificationsEnabled, dpwhSharingEnabled)
+                                FirestoreManager.updateUserPreferences(id, enabled, dpwhSharingEnabled)
 
                             }
 
@@ -621,23 +667,30 @@ fun ProfileScreen(
 
 
 
-                // Permissions Info Row
+                // Permissions Info Row (live runtime check; tap to open App Settings)
 
                 ProfileInfoRow(
 
                     title = "Permissions",
 
-                    subtitle = "Location · Motion · Bluetooth",
+                    subtitle = "Location · Bluetooth · Alerts",
 
-                    statusText = "Granted",
+                    statusText = permissionState.second,
 
-                    isGranted = true,
+                    isGranted = permissionState.first,
 
                     textColor = textColor,
 
                     mutedColor = mutedColor,
 
-                    primaryColor = primaryColor
+                    primaryColor = primaryColor,
+
+                    onClick = {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        context.startActivity(intent)
+                    }
 
                 )
 
@@ -943,7 +996,9 @@ fun ProfileInfoRow(
 
     mutedColor: Color,
 
-    primaryColor: Color
+    primaryColor: Color,
+
+    onClick: (() -> Unit)? = null
 
 ) {
 
@@ -952,6 +1007,8 @@ fun ProfileInfoRow(
         modifier = Modifier
 
             .fillMaxWidth()
+
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
 
             .padding(horizontal = 20.dp, vertical = 14.dp),
 

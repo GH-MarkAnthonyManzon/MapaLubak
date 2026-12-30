@@ -63,8 +63,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            // State for manual dark mode toggle
-            var isDarkMode by remember { mutableStateOf(false) }
+            val context = LocalContext.current
+            val prefs = remember { context.getSharedPreferences("mapalubak_prefs", Context.MODE_PRIVATE) }
+
+            // Persisted dark mode state across app restarts
+            var isDarkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
 
             MapaLubakTheme(darkTheme = isDarkMode) {
                 val navController = rememberNavController()
@@ -74,8 +77,23 @@ class MainActivity : ComponentActivity() {
                 val isRideActive by RideStateManager.isRideActive.collectAsStateWithLifecycle()
                 val currentLocation by RideStateManager.currentLocation.collectAsStateWithLifecycle()
                 val severePotholes by RideStateManager.severePotholes.collectAsStateWithLifecycle()
+                val notificationsEnabled by RideStateManager.notificationsEnabled.collectAsStateWithLifecycle()
 
-                val context = LocalContext.current
+                // Sync persisted notification preference on launch and after login
+                LaunchedEffect(Unit) {
+                    RideStateManager.setNotificationsEnabled(prefs.getBoolean("notifications_enabled", true))
+                }
+                LaunchedEffect(currentRoute) {
+                    val uid = FirebaseAuth.getInstance().currentUser?.uid
+                    if (uid != null && currentRoute != Screen.Login.route && currentRoute != Screen.SignUp.route) {
+                        val userRecord = FirestoreManager.getUser(uid)
+                        if (userRecord != null) {
+                            RideStateManager.setNotificationsEnabled(userRecord.notificationsEnabled)
+                            prefs.edit().putBoolean("notifications_enabled", userRecord.notificationsEnabled).apply()
+                        }
+                    }
+                }
+
                 var hasLocationPermission by remember {
                     mutableStateOf(
                         (ContextCompat.checkSelfPermission(
@@ -169,9 +187,13 @@ class MainActivity : ComponentActivity() {
                 }
 
                 var lastAlertedPotholeId by remember { mutableStateOf<String?>(null) }
-                LaunchedEffect(currentLocation) {
+                LaunchedEffect(currentLocation, notificationsEnabled) {
                     val currentLoc = currentLocation
-                    if (currentLoc != null && severePotholes.isNotEmpty()) {
+                    if (notificationsEnabled && currentLoc != null && severePotholes.isNotEmpty()) {
+                        val canPostNotifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        if (!canPostNotifications) return@LaunchedEffect
+
                         var minDistance = Double.MAX_VALUE
                         var closestPotholeId: String? = null
                         var closestRoadName: String? = null
@@ -250,17 +272,6 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             startDestination = Screen.Login.route
                         ) {
-                            composable(Screen.Profile.route) {
-                                ProfileScreen(
-                                    isDarkMode = isDarkMode,
-                                    onThemeChanged = { enabled -> isDarkMode = enabled },
-                                    onLogoutClick = {
-                                        navController.navigate(Screen.Login.route) {
-                                            popUpTo(Screen.Home.route) { inclusive = true }
-                                        }
-                                    }
-                                )
-                            }
                             composable(Screen.Login.route) {
                                 LoginScreen(
                                     onLoginClick = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } },
@@ -282,10 +293,21 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.Profile.route) {
                                 ProfileScreen(
                                     isDarkMode = isDarkMode,
-                                    onThemeChanged = { enabled -> isDarkMode = enabled },
+                                    onThemeChanged = { enabled ->
+                                        isDarkMode = enabled
+                                        prefs.edit().putBoolean("dark_mode", enabled).apply()
+                                    },
                                     onLogoutClick = {
+                                        // Stop active ride / BLE service cleanly
+                                        context.stopService(Intent(context, RideTrackingService::class.java))
+                                        // Sign out of Firebase and clear Remember Me session
+                                        FirebaseAuth.getInstance().signOut()
+                                        prefs.edit()
+                                            .putBoolean("remember_me", false)
+                                            .remove("login_time")
+                                            .apply()
                                         navController.navigate(Screen.Login.route) {
-                                            popUpTo(Screen.Home.route) { inclusive = true }
+                                            popUpTo(0) { inclusive = true }
                                         }
                                     }
                                 )

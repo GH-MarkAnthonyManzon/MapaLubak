@@ -73,10 +73,18 @@ fun LoginScreen(
     
     val isFormValid = username.isNotBlank() && password.isNotBlank()
 
+    // Dynamic theme colors for seamless Dark/Light mode support
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val textColor = MaterialTheme.colorScheme.onBackground
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val insetColor = MaterialTheme.colorScheme.surfaceVariant
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BaseBackground)
+            .background(backgroundColor)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 40.dp, bottom = 32.dp),
@@ -90,7 +98,7 @@ fun LoginScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
-                color = TextMuted
+                color = mutedColor
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -99,7 +107,7 @@ fun LoginScreen(
                 text = "Welcome back,\nrider.",
                 fontSize = 32.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = InkPrimary,
+                color = textColor,
                 lineHeight = 36.sp
             )
 
@@ -108,7 +116,7 @@ fun LoginScreen(
             Text(
                 text = "Sign in to resume your road-quality sessions and synced rides.",
                 fontSize = 14.sp,
-                color = TextMuted,
+                color = mutedColor,
                 lineHeight = 20.sp
             )
 
@@ -121,7 +129,7 @@ fun LoginScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -131,12 +139,12 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp)
@@ -151,7 +159,7 @@ fun LoginScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -161,12 +169,12 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -177,7 +185,7 @@ fun LoginScreen(
                         Icon(
                             imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                             contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                            tint = TextMuted
+                            tint = mutedColor
                         )
                     }
                 }
@@ -202,16 +210,16 @@ fun LoginScreen(
                         onCheckedChange = { rememberMe = it },
                         modifier = Modifier.size(20.dp),
                         colors = CheckboxDefaults.colors(
-                            checkedColor = LimeAccent,
-                            uncheckedColor = TextMuted,
-                            checkmarkColor = InkPrimary
+                            checkedColor = primaryColor,
+                            uncheckedColor = mutedColor,
+                            checkmarkColor = onPrimaryColor
                         )
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Remember me",
                         fontSize = 13.sp,
-                        color = TextMuted
+                        color = mutedColor
                     )
                 }
 
@@ -219,7 +227,7 @@ fun LoginScreen(
                     text = "Forgot password?",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = TextMuted,
+                    color = mutedColor,
                     modifier = Modifier
                         .clickable { showForgotPasswordDialog = true }
                         .padding(vertical = 8.dp)
@@ -285,16 +293,16 @@ fun LoginScreen(
                     .height(56.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFormValid) LimeAccent else InsetGray,
-                    contentColor = InkPrimary,
-                    disabledContainerColor = InsetGray,
-                    disabledContentColor = TextMuted
+                    containerColor = if (isFormValid) primaryColor else insetColor,
+                    contentColor = onPrimaryColor,
+                    disabledContainerColor = insetColor,
+                    disabledContentColor = mutedColor
                 )
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        color = InkPrimary,
+                        color = onPrimaryColor,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -315,13 +323,13 @@ fun LoginScreen(
                 Text(
                     text = "New to the road network? ",
                     fontSize = 12.5.sp,
-                    color = TextMuted
+                    color = mutedColor
                 )
                 Text(
                     text = "Create account",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = InkPrimary,
+                    color = textColor,
                     modifier = Modifier.clickable { onCreateAccountClick() }
                 )
             }
@@ -336,12 +344,12 @@ fun LoginScreen(
                 Text(
                     text = "Reset Password",
                     fontWeight = FontWeight.Bold,
-                    color = InkPrimary
+                    color = textColor
                 )
             },
             text = {
                 Column {
-                    Text("Enter your email address to receive a password reset link.", color = TextMuted, fontSize = 14.sp)
+                    Text("Enter your email address to receive a password reset link.", color = mutedColor, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = resetEmailInput,
@@ -349,12 +357,12 @@ fun LoginScreen(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = InsetGray,
-                            unfocusedContainerColor = InsetGray,
-                            focusedBorderColor = LimeAccent,
+                            focusedContainerColor = insetColor,
+                            unfocusedContainerColor = insetColor,
+                            focusedBorderColor = primaryColor,
                             unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = InkPrimary,
-                            unfocusedTextColor = InkPrimary
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor
                         ),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -369,17 +377,17 @@ fun LoginScreen(
                             errorMessage = "Password reset email sent (if account exists)"
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = LimeAccent, contentColor = InkPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = primaryColor, contentColor = onPrimaryColor)
                 ) {
                     Text("Send Email", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showForgotPasswordDialog = false }) {
-                    Text("Cancel", color = TextMuted)
+                    Text("Cancel", color = mutedColor)
                 }
             },
-            containerColor = BaseBackground
+            containerColor = backgroundColor
         )
     }
 }

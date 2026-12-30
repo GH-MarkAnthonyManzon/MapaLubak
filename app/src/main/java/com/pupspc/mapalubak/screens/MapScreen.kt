@@ -74,31 +74,16 @@ fun MapScreen(
         }
     }
 
-    // REMOVED: val routePoints by RideStateManager.routePoints.collectAsStateWithLifecycle()
-    // We remove the state observation from here so MapScreen does not recompose every second.
-
-    // Decoupled Coroutine for High-Frequency Polyline Updates
-    // This listens to routePoints and updates the map directly, WITHOUT triggering a Compose recomposition of the screen.
-    LaunchedEffect(mapViewRef) {
-        val map = mapViewRef ?: return@LaunchedEffect
-        RideStateManager.routePoints.collect { points ->
-            val polyline = map.overlays.filterIsInstance<Polyline>().firstOrNull() ?: Polyline().apply {
-                outlinePaint.color = android.graphics.Color.GREEN
-                outlinePaint.strokeWidth = 36f
-                map.overlays.add(this)
-            }
-            if (polyline.actualPoints.size != points.size) {
-                polyline.setPoints(points)
-                map.invalidate()
-            }
-        }
-    }
-
     DisposableEffect(Unit) {
         onDispose {
-            mapViewRef?.let {
-                MapStateManager.lastKnownCenter = it.mapCenter as? GeoPoint
-                MapStateManager.lastKnownZoom = it.zoomLevelDouble
+            mapViewRef?.let { map ->
+                MapStateManager.lastKnownCenter = map.mapCenter as? GeoPoint
+                MapStateManager.lastKnownZoom = map.zoomLevelDouble
+                map.overlays.filterIsInstance<MyLocationNewOverlay>().firstOrNull()?.apply {
+                    disableMyLocation()
+                    disableFollowLocation()
+                }
+                map.onPause()
             }
         }
     }

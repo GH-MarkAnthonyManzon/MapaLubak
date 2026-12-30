@@ -10,6 +10,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -20,9 +21,11 @@ private val DarkColorScheme = darkColorScheme(
     primary = LimeAccent,
     background = InkPrimary,
     surface = InkPrimary,
+    surfaceVariant = Color(0xFF232328),
     onPrimary = InkPrimary,
     onBackground = BaseBackground,
-    onSurface = BaseBackground
+    onSurface = BaseBackground,
+    onSurfaceVariant = Color(0xFFA0A0AA)
 )
 
 // Light color scheme using your Figma tokens
@@ -30,9 +33,11 @@ private val LightColorScheme = lightColorScheme(
     primary = LimeAccent,
     background = BaseBackground,
     surface = BaseBackground,
+    surfaceVariant = InsetGray,
     onPrimary = InkPrimary,
     onBackground = InkPrimary,
-    onSurface = InkPrimary
+    onSurface = InkPrimary,
+    onSurfaceVariant = TextMuted
 )
 
 @Composable

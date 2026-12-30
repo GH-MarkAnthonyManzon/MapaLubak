@@ -64,10 +64,19 @@ fun SignUpScreen(
             password == confirmPassword &&
             isConsentChecked
 
+    // Dynamic theme colors for seamless Dark/Light mode support
+    val backgroundColor = MaterialTheme.colorScheme.background
+    val textColor = MaterialTheme.colorScheme.onBackground
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val insetColor = MaterialTheme.colorScheme.surfaceVariant
+    val shadowColor = if (backgroundColor == InkPrimary) Color.Black else Color(0xFFD1D1D8)
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BaseBackground)
+            .background(backgroundColor)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 24.dp, bottom = 32.dp),
@@ -79,16 +88,16 @@ fun SignUpScreen(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape, spotColor = Color(0xFFD1D1D8))
+                    .shadow(elevation = 4.dp, shape = CircleShape, spotColor = shadowColor)
                     .clip(CircleShape)
-                    .background(BaseBackground)
+                    .background(insetColor)
                     .clickable { onBackClick() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back to Login",
-                    tint = InkPrimary,
+                    tint = textColor,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -101,7 +110,7 @@ fun SignUpScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
-                color = TextMuted
+                color = mutedColor
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -110,7 +119,7 @@ fun SignUpScreen(
                 text = "Every bump,\nmapped.",
                 fontSize = 32.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = InkPrimary,
+                color = textColor,
                 lineHeight = 36.sp
             )
 
@@ -119,7 +128,7 @@ fun SignUpScreen(
             Text(
                 text = "Create an account to start logging road quality.",
                 fontSize = 14.sp,
-                color = TextMuted,
+                color = mutedColor,
                 lineHeight = 20.sp
             )
 
@@ -132,7 +141,7 @@ fun SignUpScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -142,12 +151,12 @@ fun SignUpScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -163,7 +172,7 @@ fun SignUpScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -173,12 +182,12 @@ fun SignUpScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -194,7 +203,7 @@ fun SignUpScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -204,12 +213,12 @@ fun SignUpScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -225,7 +234,7 @@ fun SignUpScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -235,12 +244,12 @@ fun SignUpScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -251,7 +260,7 @@ fun SignUpScreen(
                         Icon(
                             imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                             contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                            tint = TextMuted
+                            tint = mutedColor
                         )
                     }
                 }
@@ -266,7 +275,7 @@ fun SignUpScreen(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = mutedColor
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -276,12 +285,12 @@ fun SignUpScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = InsetGray,
-                    unfocusedContainerColor = InsetGray,
+                    focusedContainerColor = insetColor,
+                    unfocusedContainerColor = insetColor,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = InkPrimary,
-                    unfocusedTextColor = InkPrimary
+                    focusedTextColor = textColor,
+                    unfocusedTextColor = textColor
                 ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -292,7 +301,7 @@ fun SignUpScreen(
                         Icon(
                             imageVector = if (confirmVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                             contentDescription = if (confirmVisible) "Hide password" else "Show password",
-                            tint = TextMuted
+                            tint = mutedColor
                         )
                     }
                 }
@@ -311,14 +320,14 @@ fun SignUpScreen(
                     modifier = Modifier
                         .size(24.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isConsentChecked) LimeAccent else InsetGray),
+                        .background(if (isConsentChecked) primaryColor else insetColor),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isConsentChecked) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Checked",
-                            tint = InkPrimary,
+                            tint = onPrimaryColor,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -328,10 +337,10 @@ fun SignUpScreen(
 
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold, color = InkPrimary)) {
+                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold, color = textColor)) {
                             append("Data Privacy Act ")
                         }
-                        withStyle(style = SpanStyle(color = TextMuted)) {
+                        withStyle(style = SpanStyle(color = mutedColor)) {
                             append("— I consent to the collection of my location and telemetry data.")
                         }
                     },
@@ -409,16 +418,16 @@ fun SignUpScreen(
                     .height(56.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFormValid) LimeAccent else InsetGray,
-                    contentColor = InkPrimary,
-                    disabledContainerColor = InsetGray,
-                    disabledContentColor = TextMuted
+                    containerColor = if (isFormValid) primaryColor else insetColor,
+                    contentColor = onPrimaryColor,
+                    disabledContainerColor = insetColor,
+                    disabledContentColor = mutedColor
                 )
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        color = InkPrimary,
+                        color = onPrimaryColor,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -439,13 +448,13 @@ fun SignUpScreen(
                 Text(
                     text = "Already have an account? ",
                     fontSize = 12.5.sp,
-                    color = TextMuted
+                    color = mutedColor
                 )
                 Text(
                     text = "Log in",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = InkPrimary,
+                    color = textColor,
                     modifier = Modifier.clickable { onNavigateToLogin() }
                 )
             }

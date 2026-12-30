@@ -35,9 +35,13 @@ object RideStateManager {
     private val _severePotholes = MutableStateFlow<List<DetectionRecord>>(emptyList())
     val severePotholes: StateFlow<List<DetectionRecord>> = _severePotholes.asStateFlow()
 
+    private val _notificationsEnabled = MutableStateFlow(true)
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
+
     fun setRideActive(active: Boolean) { _isRideActive.value = active }
     fun setDeviceConnected(connected: Boolean) { _isDeviceConnected.value = connected }
     fun setSensorActive(active: Boolean) { _isSensorActive.value = active }
+    fun setNotificationsEnabled(enabled: Boolean) { _notificationsEnabled.value = enabled }
 
     fun incrementDuration() { _rideDurationSeconds.value += 1 }
 
